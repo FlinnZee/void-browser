@@ -16,6 +16,9 @@ Every Rust crate Void links is listed with its license in [DEPENDENCIES.md](DEPE
 - [minisign-verify](https://github.com/jedisct1/rust-minisign-verify) for update signatures.
 - [psl](https://github.com/addr-rs/psl) for registrable-domain checks, built from the [Public Suffix List](https://publicsuffix.org/).
 - [url](https://github.com/servo/rust-url), [serde](https://serde.rs/), [sha2](https://github.com/RustCrypto/hashes).
+- [RustCrypto](https://github.com/RustCrypto) crates (aes, cbc, hmac, hkdf, pbkdf2, argon2, rsa) for the Bitwarden client.
+
+Bitwarden is a trademark of Bitwarden, Inc. Void is not affiliated with it. The Bitwarden client in Void is its own code and contains none of Bitwarden's.
 
 ## Data
 

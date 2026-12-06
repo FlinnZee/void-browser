@@ -10,8 +10,15 @@ including transitive crates.
 | url | URL parsing | MIT OR Apache-2.0 |
 | psl | Registrable domains from the Public Suffix List | MIT OR Apache-2.0 (code), MPL-2.0 (list data) |
 | minisign-verify | Update manifest signatures | MIT |
-| sha2 | Download hashes | MIT OR Apache-2.0 |
+| sha2 | Download hashes and Bitwarden key derivation | MIT OR Apache-2.0 |
 | serde, serde_json | Settings, session and manifest files | MIT OR Apache-2.0 |
+| windows-future | Waiting on Windows Hello from a worker thread | MIT OR Apache-2.0 |
+| aes, cbc | Bitwarden vault encryption (AES-256-CBC) | MIT OR Apache-2.0 |
+| hmac, hkdf, sha1 | Bitwarden MACs, key stretching and RSA-OAEP with SHA-1 | MIT OR Apache-2.0 |
+| pbkdf2, argon2 | Bitwarden master key derivation | MIT OR Apache-2.0 |
+| rsa | Unwrapping Bitwarden organization keys | MIT OR Apache-2.0 |
+| base64 | Bitwarden encrypted strings and tokens | MIT OR Apache-2.0 |
+| getrandom | Random IVs, the page script key and the device id | MIT OR Apache-2.0 |
 
 Build only:
 
