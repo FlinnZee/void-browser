@@ -1,0 +1,110 @@
+name: release
+
+# Every push to main that changes the app checks the version in
+# windows/Cargo.toml. A version without a tag gets built, signed and released.
+# The app's updater reads latest.json from the newest release.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "windows/**"
+      - "shared/**"
+      - ".github/workflows/release.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+      release: ${{ steps.v.outputs.release }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: v
+        run: |
+          version=$(sed -n 's/^version = "\(.*\)"/\1/p' windows/Cargo.toml | head -1)
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          if git ls-remote --exit-code --tags origin "refs/tags/v$version" > /dev/null; then
+            echo "v$version is already released"
+            echo "release=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "release=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  build:
+    needs: version
+    if: needs.version.outputs.release == 'true'
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: windows
+      - name: build
+        working-directory: windows
+        run: cargo build --release
+      - name: smoke test
+        shell: pwsh
+        run: ./tools/smoke.ps1 -Exe windows/target/release/void.exe -Out smoke
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-exe
+          path: windows/target/release/void.exe
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: release-smoke
+          path: smoke/
+          if-no-files-found: ignore
+
+  publish:
+    needs: [version, build]
+    runs-on: ubuntu-latest
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-exe
+          path: dist
+      - name: manifest
+        env:
+          VOID_SIGNING_KEY: ${{ secrets.VOID_SIGNING_KEY }}
+        run: |
+          test -n "$VOID_SIGNING_KEY" || { echo "VOID_SIGNING_KEY secret is missing"; exit 1; }
+          pip install --quiet cryptography
+          cd dist
+          sha=$(sha256sum void.exe | cut -d' ' -f1)
+          now=$(date +%s)
+          printf '{"version":"%s","seq":%s,"expires":%s,"url":"https://github.com/%s/releases/download/v%s/void.exe","sha256":"%s"}\n' \
+            "$VERSION" "$now" "$((now + 400 * 86400))" "$GITHUB_REPOSITORY" "$VERSION" "$sha" > latest.json
+          python3 ../tools/sign.py sign latest.json "void $VERSION"
+          python3 ../tools/sign.py pubkey > pub.txt
+          grep -q "$(cat pub.txt)" ../windows/core/src/update.rs || { echo "signing key does not match the app's public key"; exit 1; }
+          rm pub.txt
+          sha256sum void.exe latest.json > SHA256SUMS
+          cat latest.json
+      - name: notes
+        run: |
+          awk -v v="## $VERSION" '$0 ~ "^## " { p = index($0, v) == 1 } p' CHANGELOG.md | tail -n +2 > release-notes.txt
+          {
+            echo
+            echo "Download \`void.exe\` below. It runs as is; use the Install button in Settings to add it to the Start menu."
+            echo "Windows SmartScreen may warn because the build is not code-signed yet. The file hash is in \`SHA256SUMS\`."
+          } >> release-notes.txt
+          cat release-notes.txt
+      - name: release
+        run: |
+          gh release create "v$VERSION" dist/void.exe dist/latest.json dist/latest.json.minisig dist/SHA256SUMS \
+            --title "Void $VERSION" --notes-file release-notes.txt --target "$GITHUB_SHA"
