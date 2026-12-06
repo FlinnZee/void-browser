@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; img-src 'self' void: data:">
+<title>Void</title>
+<link rel="stylesheet" href="app.css">
+<script>window.__VOID__ = /*STATE*/null;</script>
+</head>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" style="display:none">
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
+  <symbol id="i-fwd" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></symbol>
+  <symbol id="i-reload" viewBox="0 0 24 24"><path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3"/><path d="M19.5 4.5v4h-4"/></symbol>
+  <symbol id="i-stop" viewBox="0 0 24 24"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3l7.5 3v5.6c0 4.4-3.1 8.1-7.5 9.4-4.4-1.3-7.5-5-7.5-9.4V6z"/></symbol>
+  <symbol id="i-shield-off" viewBox="0 0 24 24"><path d="M12 3l7.5 3v5.6c0 4.4-3.1 8.1-7.5 9.4-4.4-1.3-7.5-5-7.5-9.4V6z"/><path d="M4 4l16 16"/></symbol>
+  <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2.8v2.4M12 18.8v2.4M21.2 12h-2.4M5.2 12H2.8M18.5 5.5l-1.7 1.7M7.2 16.8l-1.7 1.7M18.5 18.5l-1.7-1.7M7.2 7.2L5.5 5.5"/></symbol>
+  <symbol id="i-mask" viewBox="0 0 24 24"><path d="M3 9.5c3-1.6 15-1.6 18 0-.3 4.2-2.6 6.5-5.3 6.5-2 0-2.4-2-3.7-2s-1.7 2-3.7 2C5.6 16 3.3 13.7 3 9.5z"/><circle cx="8.3" cy="11.2" r="1.3"/><circle cx="15.7" cy="11.2" r="1.3"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M7 7l10 10M17 7L7 17"/></symbol>
+  <symbol id="i-min" viewBox="0 0 24 24"><path d="M6.5 12h11"/></symbol>
+  <symbol id="i-max" viewBox="0 0 24 24"><rect x="6.5" y="6.5" width="11" height="11" rx="1.5"/></symbol>
+  <symbol id="i-restore" viewBox="0 0 24 24"><rect x="6" y="8.5" width="9.5" height="9.5" rx="1.5"/><path d="M8.5 6h8a1.5 1.5 0 0 1 1.5 1.5v8"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="M6.8 6.8l10.4 10.4M17.2 6.8L6.8 17.2"/></symbol>
+  <symbol id="i-sidebar" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="14" rx="2.5"/><path d="M9.5 5v14"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/></symbol>
+  <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.5 2.6 2.5 14.4 0 17M12 3.5c-2.5 2.6-2.5 14.4 0 17"/></symbol>
+  <symbol id="i-audio" viewBox="0 0 24 24"><path d="M4.5 9.5h3l4.5-4v13l-4.5-4h-3z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/></symbol>
+  <symbol id="i-muted" viewBox="0 0 24 24"><path d="M4.5 9.5h3l4.5-4v13l-4.5-4h-3z"/><path d="M16 9.5l5 5M21 9.5l-5 5"/></symbol>
+  <symbol id="i-pin" viewBox="0 0 24 24"><path d="M9 3.5h6l-1 6 3.5 3.5h-11L10 9.5z"/><path d="M12 13v7.5"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></symbol>
+  <symbol id="i-switch" viewBox="0 0 24 24"><path d="M8 16L16 8M9.5 8H16v6.5"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8.5" y="8.5" width="11" height="11" rx="2"/><path d="M15.5 8.5V6a1.5 1.5 0 0 0-1.5-1.5H6A1.5 1.5 0 0 0 4.5 6v8A1.5 1.5 0 0 0 6 15.5h2.5"/></symbol>
+  <symbol id="i-layout" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="14" rx="2.5"/><path d="M3.5 9.5h17"/></symbol>
+  <symbol id="i-pip" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="14" rx="2.5"/><rect x="12" y="12" width="6" height="4.5" rx="1"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 4.5v11M7 11l5 5 5-5M5 19.5h14"/></symbol>
+  <symbol id="i-star" viewBox="0 0 24 24"><path d="M12 3.8l2.5 5.2 5.7.8-4.1 4 1 5.6L12 16.7l-5.1 2.7 1-5.6-4.1-4 5.7-.8z"/></symbol>
+</svg>
+
+<div id="app" class="vertical booting">
+  <div class="edge" data-edge="t"></div><div class="edge" data-edge="b"></div>
+  <div class="edge" data-edge="l"></div><div class="edge" data-edge="r"></div>
+  <div class="edge" data-edge="tl"></div><div class="edge" data-edge="tr"></div>
+  <div class="edge" data-edge="bl"></div><div class="edge" data-edge="br"></div>
+
+  <div id="nav" class="drag">
+    <div class="brand" aria-hidden="true"><span class="ring"></span></div>
+    <button class="ib" id="back" title="Back (Alt+Left)"><svg><use href="#i-back"/></svg></button>
+    <button class="ib" id="fwd" title="Forward (Alt+Right)"><svg><use href="#i-fwd"/></svg></button>
+    <button class="ib" id="reload" title="Reload (Ctrl+R)"><svg><use href="#i-reload"/></svg></button>
+    <span class="grow drag"></span>
+    <button class="ib" id="fold" title="Hide sidebar (Ctrl+B)"><svg><use href="#i-sidebar"/></svg></button>
+  </div>
+
+  <div id="omni" tabindex="0" title="Search or enter address (Ctrl+L)">
+    <button id="shield" title="Shield"><svg><use href="#i-shield"/></svg><span class="count"></span></button>
+    <div class="addr"><span class="lead"></span><span class="site"></span><span class="rest"></span><span class="ph">Search or enter address</span></div>
+    <span class="kbd">Ctrl L</span>
+    <i class="load"></i>
+  </div>
+
+  <div id="tabs-area">
+    <div id="pinned"></div>
+    <button id="newtab"><svg><use href="#i-plus"/></svg><span>New tab</span><kbd>Ctrl T</kbd></button>
+    <ol id="tabs"></ol>
+  </div>
+
+  <div id="foot">
+    <button class="ib" id="settings-btn" title="Settings (Ctrl+,)"><svg><use href="#i-gear"/></svg></button>
+    <button class="ib" id="private-btn" title="Private tab (Ctrl+Shift+N)"><svg><use href="#i-mask"/></svg></button>
+    <button class="ib" id="layout-btn" title="Tabs on top or side (Ctrl+Shift+S)"><svg><use href="#i-layout"/></svg></button>
+    <span class="grow"></span>
+    <button id="update-pill" hidden></button>
+  </div>
+
+  <div id="caps" class="drag">
+    <div class="title drag"></div>
+    <button class="cap" data-win="min" title="Minimize"><svg><use href="#i-min"/></svg></button>
+    <button class="cap" data-win="max" title="Maximize"><svg><use href="#i-max"/></svg></button>
+    <button class="cap close" data-win="close" title="Close"><svg><use href="#i-close"/></svg></button>
+  </div>
+
+  <main id="slot">
+    <div id="empty">
+      <div class="void-mark"><span class="halo"></span><span class="core"></span></div>
+      <h1>void</h1>
+      <p><kbd>Ctrl T</kbd> new tab <span>·</span> <kbd>Ctrl K</kbd> find a tab <span>·</span> <kbd>Ctrl ,</kbd> settings</p>
+    </div>
+    <img id="snap" alt="" hidden>
+  </main>
+
+  <div id="scrim"></div>
+  <div id="toasts"></div>
+
+  <section id="cmd" class="overlay" hidden>
+    <div class="cmd-box">
+      <div class="cmd-row">
+        <svg class="cmd-icon"><use href="#i-search"/></svg>
+        <input id="cmd-input" spellcheck="false" autocomplete="off" placeholder="Search or enter address">
+        <span class="cmd-mode"></span>
+      </div>
+      <ul id="cmd-list" role="listbox"></ul>
+      <div class="cmd-hints"><kbd>↑</kbd><kbd>↓</kbd> move <kbd>Enter</kbd> open <kbd>Alt Enter</kbd> new tab <kbd>Esc</kbd> close</div>
+    </div>
+  </section>
+
+  <section id="menu" class="overlay" hidden><ul class="menu-box"></ul></section>
+
+  <section id="settings" class="overlay" hidden>
+    <div class="panel">
+      <header><h2>Settings</h2><button class="ib" data-close title="Close (Esc)"><svg><use href="#i-x"/></svg></button></header>
+      <div class="panel-body">
+        <h3>General</h3>
+        <div class="row col"><label>Search engine</label><div class="seg" data-set="engine">
+          <button data-v="duckduckgo">DuckDuckGo</button><button data-v="brave">Brave</button><button data-v="startpage">Startpage</button><button data-v="google">Google</button><button data-v="bing">Bing</button>
+        </div></div>
+        <div class="row"><label>Tabs</label><div class="seg" data-act="layout">
+          <button data-v="vertical">Side</button><button data-v="horizontal">Top</button>
+        </div></div>
+        <div class="row"><label>Theme</label><div class="seg" data-set="theme">
+          <button data-v="dark">Dark</button><button data-v="light">Light</button><button data-v="system">System</button>
+        </div></div>
+
+        <h3>Privacy</h3>
+        <div class="row"><label>Shield</label><div class="seg" data-set="shield">
+          <button data-v="off">Off</button><button data-v="lite">Lite</button>
+        </div></div>
+        <p class="note">Lite blocks requests to known ad and tracking hosts when they come from another site. First-party content is never blocked. Click the shield in the address bar to pause it for one site.</p>
+        <div class="row"><label>Clean links</label><button class="toggle" data-set="cleanUrls"></button></div>
+        <p class="note">Removes tracking parameters such as utm_source and fbclid, and skips known redirect wrappers.</p>
+        <div class="row"><label>HTTPS first</label><button class="toggle" data-set="httpsFirst"></button></div>
+        <p class="note">Tries https:// for plain http:// links and falls back to http for the session when a site has no working certificate.</p>
+        <div class="row"><label>Global Privacy Control</label><button class="toggle" data-set="gpc"></button></div>
+        <p class="note">Sends Sec-GPC: 1 and sets navigator.globalPrivacyControl. Its legal effect depends on where you live.</p>
+        <div id="paused-list"></div>
+
+        <h3>Tabs</h3>
+        <div class="row"><label>Pause hidden tabs after</label><div class="seg" data-set="suspendMinutes">
+          <button data-v="5">5 min</button><button data-v="15">15 min</button><button data-v="60">1 h</button>
+        </div></div>
+        <div class="row"><label>Unload hidden tabs after</label><div class="seg" data-set="sleepMinutes">
+          <button data-v="30">30 min</button><button data-v="120">2 h</button><button data-v="480">8 h</button>
+        </div></div>
+        <div class="row"><label>Reading progress in tabs</label><button class="toggle" data-set="progressFill"></button></div>
+
+        <h3>Updates</h3>
+        <div class="row"><label>Check daily</label><button class="toggle" data-set="updates"></button></div>
+        <div class="row"><label id="update-status">Up to date</label><button class="btn" id="check-updates">Check now</button></div>
+
+        <h3>System</h3>
+        <div class="row" id="install-row"><label>Install for this user</label><button class="btn accent" id="install-btn">Install</button></div>
+        <div class="row"><label>Default browser</label><button class="btn" id="default-btn">Open Windows settings</button></div>
+        <div class="row"><label>History</label><button class="btn danger" id="clear-history">Clear</button></div>
+
+        <h3>About</h3>
+        <div class="about">
+          <div class="about-mark"><span class="ring"></span></div>
+          <div>
+            <div class="about-name">Void <span id="about-version"></span></div>
+            <div class="about-credit" id="about-credit"></div>
+            <div class="about-meta" id="about-meta"></div>
+          </div>
+        </div>
+        <p class="note">Void has no accounts, sync or telemetry. Pages are rendered by the Microsoft Edge WebView2 runtime, a shared system component, which may send diagnostic data to Microsoft according to your Windows settings.</p>
+        <div class="row"><label>Source code, issues, releases</label><button class="btn" id="repo-btn"><svg><use href="#i-star"/></svg>GitHub</button></div>
+      </div>
+    </div>
+  </section>
+</div>
+<script src="app.js"></script>
+</body>
+</html>
