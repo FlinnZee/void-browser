@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Void: a small, fast, quiet browser for Windows</title>
+<meta name="description" content="Void is a small, fast, quiet web browser for Windows. One window, your tabs, no account and no telemetry. Free and open source.">
+<meta name="theme-color" content="#0a0b0f">
+<meta property="og:title" content="Void">
+<meta property="og:description" content="A small, fast, quiet web browser for Windows. Free and open source.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://flinnzee.github.io/void-browser/">
+<meta property="og:image" content="https://flinnzee.github.io/void-browser/assets/og.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/png" href="assets/favicon.png">
+<link rel="preload" as="image" href="assets/shots/vertical.webp">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" style="display:none">
+  <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 4v12m0 0-5-5m5 5 5-5M5 20h14"/></symbol>
+  <symbol id="i-star" viewBox="0 0 24 24"><path d="m12 3.5 2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"/></symbol>
+  <symbol id="i-fork" viewBox="0 0 24 24"><circle cx="6" cy="5" r="2"/><circle cx="18" cy="5" r="2"/><circle cx="12" cy="19" r="2"/><path d="M6 7v1a4 4 0 0 0 4 4h4a4 4 0 0 0 4-4V7M12 12v5"/></symbol>
+  <symbol id="i-gh" viewBox="0 0 24 24"><path stroke="none" fill="currentColor" d="M12 2a10 10 0 0 0-3.2 19.5c.5.1.7-.2.7-.5v-1.7c-2.8.6-3.4-1.3-3.4-1.3-.5-1.2-1.1-1.5-1.1-1.5-.9-.6.1-.6.1-.6 1 .1 1.5 1 1.5 1 .9 1.5 2.3 1.1 2.9.8.1-.6.3-1.1.6-1.3-2.2-.3-4.6-1.1-4.6-5a3.9 3.9 0 0 1 1-2.7c-.1-.3-.4-1.3.1-2.7 0 0 .8-.3 2.8 1a9.6 9.6 0 0 1 5 0c1.9-1.3 2.8-1 2.8-1 .5 1.4.2 2.4.1 2.7a3.9 3.9 0 0 1 1 2.7c0 3.9-2.4 4.7-4.6 5 .4.3.7.9.7 1.9V21c0 .3.2.6.7.5A10 10 0 0 0 12 2z"/></symbol>
+  <symbol id="i-tabs" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M9 4v16M5.5 8h1.5M5.5 11h1.5M5.5 14h1.5"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></symbol>
+  <symbol id="i-cmd" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3 5 6v5.5c0 4.3 2.9 8 7 9.5 4.1-1.5 7-5.2 7-9.5V6z"/><path d="m9 12 2 2 4-4"/></symbol>
+  <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></symbol>
+  <symbol id="i-mask" viewBox="0 0 24 24"><path d="M3 9c3-1 6-1 9 0 3-1 6-1 9 0 0 4-2 7-5 7-2 0-3-2-4-2s-2 2-4 2c-3 0-5-3-5-7z"/><circle cx="8" cy="11" r="1"/><circle cx="16" cy="11" r="1"/></symbol>
+  <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14.6-4.5M4 4v3h3M4 13a8 8 0 0 0 14.6 4.5M20 20v-3h-3"/></symbol>
+  <symbol id="i-feather" viewBox="0 0 24 24"><path d="M20 4c-7 0-13 5-13 12v4M7 16h6c3.5 0 6-4 7-12M10 12h5"/></symbol>
+</svg>
+
+<div class="backdrop" aria-hidden="true">
+  <div class="glow g1"></div>
+  <div class="glow g2"></div>
+  <div class="grid"></div>
+</div>
+
+<header class="nav">
+  <a class="brand" href="#top" aria-label="Void home"><span class="mark"></span>Void</a>
+  <nav>
+    <a href="#features">Features</a>
+    <a href="#keys">Keys</a>
+    <a href="#download">Download</a>
+    <a class="gh-pill" href="https://github.com/FlinnZee/void-browser" rel="noopener">
+      <svg><use href="#i-gh"/></svg><span>GitHub</span><span class="pill-count" data-stars>-</span>
+    </a>
+  </nav>
+</header>
+
+<main id="top">
+  <section class="hero">
+    <p class="eyebrow in-1"><span class="dot"></span><span data-version>Latest release</span><span class="ey-os">&middot; Windows 10 and 11</span></p>
+    <h1 class="in-2">A quiet browser<br><span class="grad">for Windows.</span></h1>
+    <p class="lede in-3">One window, one address field and your tabs. No start page, no account, no telemetry. A single small exe on top of the WebView2 runtime that Windows already has.</p>
+    <div class="cta in-4">
+      <a class="btn primary" data-download href="https://github.com/FlinnZee/void-browser/releases/latest/download/void.exe">
+        <svg><use href="#i-down"/></svg>
+        <span>Download for Windows</span>
+        <span class="meta" data-size>void.exe</span>
+      </a>
+      <a class="btn ghost" href="https://github.com/FlinnZee/void-browser" rel="noopener">
+        <svg><use href="#i-star"/></svg><span>Star on GitHub</span>
+      </a>
+    </div>
+    <p class="fine in-4" data-platform hidden>Void runs on Windows. You can still read the source on GitHub.</p>
+
+    <div class="stage in-5">
+      <div class="window" data-tilt>
+        <div class="shots" data-shots>
+          <img class="on" data-layout="vertical" src="assets/shots/vertical.webp" width="1280" height="800" alt="Void with tabs on the side">
+          <img data-layout="top" src="assets/shots/top.webp" width="1280" height="800" alt="Void with tabs on top" loading="lazy">
+          <img data-layout="compact" src="assets/shots/compact.webp" width="1280" height="800" alt="Void with the sidebar folded away" loading="lazy">
+        </div>
+        <div class="sheen" aria-hidden="true"></div>
+      </div>
+      <div class="switch" role="tablist" aria-label="Layout">
+        <span class="thumb" aria-hidden="true"></span>
+        <button role="tab" aria-selected="true" data-pick="vertical">Side</button>
+        <button role="tab" aria-selected="false" data-pick="top">Top</button>
+        <button role="tab" aria-selected="false" data-pick="compact">Compact</button>
+      </div>
+      <p class="hint"><kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>S</kbd> switches layouts in the app, with the same animation.</p>
+    </div>
+  </section>
+
+  <section id="features" class="features">
+    <div class="head reveal">
+      <h2>Less browser, more page.</h2>
+      <p>Everything that is not the page stays small and out of the way.</p>
+    </div>
+    <div class="cards">
+      <article class="card reveal"><svg><use href="#i-tabs"/></svg><h3>Tabs where you want them</h3><p>On the side, on top, or folded away. Pin, drag, mute, and reopen closed tabs.</p></article>
+      <article class="card reveal"><svg><use href="#i-moon"/></svg><h3>Tabs that sleep</h3><p>Hidden tabs pause after 5 minutes and unload after 30, or right away when Windows runs low on memory. Audio keeps playing.</p></article>
+      <article class="card reveal"><svg><use href="#i-cmd"/></svg><h3>One command bar</h3><p>Addresses, search, open tabs and history in one place. Nothing leaves your machine until you press Enter.</p></article>
+      <article class="card reveal"><svg><use href="#i-shield"/></svg><h3>Shield</h3><p>Blocks third-party requests to known ad and tracking hosts. The site you are on is never blocked. Pause it per site in one click.</p></article>
+      <article class="card reveal"><svg><use href="#i-link"/></svg><h3>Clean links, HTTPS first</h3><p>Strips <code>utm_*</code>, <code>fbclid</code> and friends, skips redirect wrappers, and tries https before http. Global Privacy Control is on.</p></article>
+      <article class="card reveal"><svg><use href="#i-mask"/></svg><h3>Private tabs</h3><p>Their own in-memory profile. No history, and cookies are gone when the last private tab closes.</p></article>
+      <article class="card reveal"><svg><use href="#i-refresh"/></svg><h3>Signed updates</h3><p>Checked once a day against a signed manifest, downloaded in the background, applied on the next start. Void never restarts on you.</p></article>
+      <article class="card reveal"><svg><use href="#i-feather"/></svg><h3>One small exe</h3><p>Native Rust and a few kilobytes of HTML. Runs portable, or installs for your user with one button. No admin rights.</p></article>
+    </div>
+  </section>
+
+  <section class="split">
+    <div class="copy reveal">
+      <h2>Type, don't hunt.</h2>
+      <p><kbd>Ctrl</kbd><kbd>T</kbd>, <kbd>Ctrl</kbd><kbd>L</kbd> and <kbd>Ctrl</kbd><kbd>K</kbd> all open the same bar. Type a domain, a search, or part of a tab title. <kbd>Alt</kbd><kbd>Enter</kbd> opens it in a new tab.</p>
+      <p>The page behind dims while the bar is open, and suggestions come only from your own tabs and history.</p>
+    </div>
+    <figure class="frame reveal"><img src="assets/shots/command.webp" width="1280" height="800" alt="The command bar with history results" loading="lazy"></figure>
+  </section>
+
+  <section class="split flip">
+    <div class="copy reveal">
+      <h2>Settings that fit on one page.</h2>
+      <p>Search engine, theme, Shield, link cleaning, tab sleep timers, updates. No hidden flags and no account to sign in to.</p>
+      <p>Void sends one request of its own: the daily update check. You can turn that off too.</p>
+    </div>
+    <figure class="frame reveal"><img src="assets/shots/settings.webp" width="1280" height="800" alt="The settings page" loading="lazy"></figure>
+  </section>
+
+  <section id="keys" class="keys">
+    <div class="head reveal">
+      <h2>Made for the keyboard.</h2>
+      <p>Every action has a key. The mouse is optional.</p>
+    </div>
+    <dl class="keygrid reveal">
+      <div><dt><kbd>Ctrl</kbd><kbd>T</kbd></dt><dd>New tab</dd></div>
+      <div><dt><kbd>Ctrl</kbd><kbd>K</kbd></dt><dd>Find a tab</dd></div>
+      <div><dt><kbd>Ctrl</kbd><kbd>W</kbd></dt><dd>Close tab</dd></div>
+      <div><dt><kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>T</kbd></dt><dd>Reopen closed tab</dd></div>
+      <div><dt><kbd>Ctrl</kbd><kbd>B</kbd></dt><dd>Fold the sidebar</dd></div>
+      <div><dt><kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>S</kbd></dt><dd>Tabs on top</dd></div>
+      <div><dt><kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>N</kbd></dt><dd>Private tab</dd></div>
+      <div><dt><kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>P</kbd></dt><dd>Picture-in-picture</dd></div>
+      <div><dt><kbd>Ctrl</kbd><kbd>1</kbd>&hellip;<kbd>9</kbd></dt><dd>Jump to tab</dd></div>
+      <div><dt><kbd>Ctrl</kbd><kbd>H</kbd></dt><dd>History</dd></div>
+      <div><dt><kbd>Ctrl</kbd><kbd>F</kbd></dt><dd>Find in page</dd></div>
+      <div><dt><kbd>Ctrl</kbd><kbd>,</kbd></dt><dd>Settings</dd></div>
+    </dl>
+  </section>
+
+  <section class="star reveal">
+    <div class="repo">
+      <div class="repo-top">
+        <svg class="gh"><use href="#i-gh"/></svg>
+        <a href="https://github.com/FlinnZee/void-browser" rel="noopener"><span class="owner">FlinnZee</span> / <b>void-browser</b></a>
+        <span class="badge">Public</span>
+      </div>
+      <p class="repo-desc" data-desc>A small, fast, quiet web browser for Windows.</p>
+      <div class="repo-stats">
+        <span><svg><use href="#i-star"/></svg><b data-stars>-</b> stars</span>
+        <span><svg><use href="#i-fork"/></svg><b data-forks>-</b> forks</span>
+        <span><i class="lang"></i>Rust</span>
+        <span>MIT license</span>
+      </div>
+    </div>
+    <div class="star-copy">
+      <h2>Like it? Leave a star.</h2>
+      <p>Void is free and open source. A star on GitHub costs nothing and helps other people find it. Bug reports and pull requests are welcome too.</p>
+      <div class="cta">
+        <a class="btn star-btn" href="https://github.com/FlinnZee/void-browser" rel="noopener">
+          <span class="burst" aria-hidden="true"></span>
+          <svg><use href="#i-star"/></svg><span>Star on GitHub</span>
+        </a>
+        <a class="btn ghost" href="https://github.com/FlinnZee/void-browser/issues" rel="noopener">Report an issue</a>
+      </div>
+    </div>
+  </section>
+
+  <section id="download" class="download reveal">
+    <span class="mark big" aria-hidden="true"></span>
+    <h2>Get Void</h2>
+    <p class="lede">Download, run, done. It works as a portable app. Use <b>Settings &gt; System &gt; Install</b> to add it to the Start menu and the list of browsers in Windows.</p>
+    <a class="btn primary large" data-download href="https://github.com/FlinnZee/void-browser/releases/latest/download/void.exe">
+      <svg><use href="#i-down"/></svg><span>Download void.exe</span><span class="meta" data-size></span>
+    </a>
+    <ul class="facts">
+      <li><span>Version</span><b data-version-plain>latest</b></li>
+      <li><span>Released</span><b data-date>-</b></li>
+      <li><span>Downloads</span><b data-downloads>-</b></li>
+      <li><span>Needs</span><b>Windows 10 or 11, x64</b></li>
+    </ul>
+    <p class="fine">The exe is not code-signed yet, so SmartScreen may warn on first run: choose <b>More info</b>, then <b>Run anyway</b>. Every release lists SHA-256 hashes in <a data-sums href="https://github.com/FlinnZee/void-browser/releases/latest">SHA256SUMS</a>. <a href="https://github.com/FlinnZee/void-browser/releases" rel="noopener">All releases</a> &middot; <a href="https://github.com/FlinnZee/void-browser/blob/main/CHANGELOG.md" rel="noopener">Changelog</a></p>
+  </section>
+</main>
+
+<footer class="foot">
+  <div class="credit"><span class="mark small"></span><span>Void</span><span class="sep"></span><span>dr.v0id &nbsp;&middot;&nbsp; TK NiRMAL</span></div>
+  <div class="links">
+    <a href="https://github.com/FlinnZee/void-browser" rel="noopener">Source</a>
+    <a href="https://github.com/FlinnZee/void-browser/blob/main/docs/PRIVACY.md" rel="noopener">Privacy</a>
+    <a href="https://github.com/FlinnZee/void-browser/blob/main/SECURITY.md" rel="noopener">Security</a>
+    <a href="https://github.com/FlinnZee/void-browser/blob/main/LICENSE" rel="noopener">MIT License</a>
+  </div>
+  <p class="legal">&copy; 2026 TK NiRMAL (dr.v0id)</p>
+</footer>
+
+<script src="main.js" defer></script>
+</body>
+</html>
