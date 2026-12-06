@@ -12,15 +12,15 @@ use windows::Win32::UI::Shell::{
     IShellLinkW, SHCNE_ASSOCCHANGED, SHCNF_IDLIST, SHChangeNotify, ShellLink,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
-    IDYES, MB_ICONINFORMATION, MB_ICONQUESTION, MB_OK, MB_YESNO, MessageBoxW, PostMessageW,
-    WM_CLOSE,
+    IDYES, MB_DEFBUTTON2, MB_ICONINFORMATION, MB_ICONQUESTION, MB_ICONWARNING, MB_OK, MB_YESNO,
+    MessageBoxW, PostMessageW, WM_CLOSE,
 };
 use windows::core::{Interface, PCWSTR};
 
 use crate::app::App;
 use crate::log::log;
 use crate::web::hs;
-use crate::{info, paths, ui, window};
+use crate::{credentials, info, passwords, paths, ui, window};
 
 const UNINSTALL: &str = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\Void";
 const CLIENT: &str = r"Software\Clients\StartMenuInternet\Void";
@@ -271,6 +271,8 @@ pub fn uninstall() -> i32 {
     if wipe {
         dirs.push(paths::roaming());
         dirs.push(paths::local());
+        passwords::forget_account();
+        forget_passwords();
     }
     // The running exe cannot delete itself; a short-lived shell does it after we exit.
     let list: Vec<String> = dirs
@@ -283,6 +285,37 @@ pub fn uninstall() -> i32 {
         .creation_flags(CREATE_NO_WINDOW)
         .spawn();
     0
+}
+
+/// Saved logins are kept unless the user says otherwise, so a later install
+/// finds them again in Credential Manager.
+fn forget_passwords() {
+    let saved = credentials::list();
+    let n = saved.len();
+    if n == 0 {
+        return;
+    }
+    let what = if n == 1 {
+        "the password".to_string()
+    } else {
+        format!("the {n} passwords")
+    };
+    let ask = format!(
+        "Also delete {what} Void saved? Choose No to keep them in Windows Credential Manager, where Void finds them again if you install it later."
+    );
+    let yes = unsafe {
+        MessageBoxW(
+            None,
+            &hs(&ask),
+            &hs(info::APP_NAME),
+            MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2,
+        )
+    } == IDYES;
+    if yes {
+        for s in saved {
+            let _ = credentials::remove(&s.login.origin, &s.login.username);
+        }
+    }
 }
 
 pub fn open_default_apps() {

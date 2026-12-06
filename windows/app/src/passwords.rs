@@ -961,6 +961,11 @@ fn sign_out(app: &mut App) {
     app.pw.pending = None;
     app.pw.step = Value::Null;
     app.pw.has_key = false;
+    forget_account();
+}
+
+/// Removes the stored Bitwarden session and Hello unlock key.
+pub fn forget_account() {
     let _ = credentials::delete_secret(ACCOUNT);
     let _ = credentials::delete_secret(ACCOUNT_KEY);
 }
