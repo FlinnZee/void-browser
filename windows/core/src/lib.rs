@@ -1,4 +1,5 @@
 pub mod address;
+pub mod bitwarden;
 pub mod clean;
 pub mod domain;
 pub mod history;
