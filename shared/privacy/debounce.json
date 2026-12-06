@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "rules": [
+    { "host": "www.google.com", "path": "/url", "params": ["q", "url"] },
+    { "host": "google.com", "path": "/url", "params": ["q", "url"] },
+    { "host": "l.facebook.com", "path": "/l.php", "params": ["u"] },
+    { "host": "lm.facebook.com", "path": "/l.php", "params": ["u"] },
+    { "host": "l.messenger.com", "path": "/l.php", "params": ["u"] },
+    { "host": "l.instagram.com", "path": "/", "params": ["u"] },
+    { "host": "www.youtube.com", "path": "/redirect", "params": ["q"] },
+    { "host": "steamcommunity.com", "path": "/linkfilter/", "params": ["url", "u"] },
+    { "host": "out.reddit.com", "path": "*", "params": ["url"] },
+    { "host": "t.umblr.com", "path": "/redirect", "params": ["z"] },
+    { "host": "href.li", "path": "/", "params": ["url"] },
+    { "host": "www.bing.com", "path": "/ck/a", "params": ["u"] }
+  ]
+}
