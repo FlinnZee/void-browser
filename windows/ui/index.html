@@ -36,6 +36,15 @@
   <symbol id="i-pip" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="14" rx="2.5"/><rect x="12" y="12" width="6" height="4.5" rx="1"/></symbol>
   <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 4.5v11M7 11l5 5 5-5M5 19.5h14"/></symbol>
   <symbol id="i-star" viewBox="0 0 24 24"><path d="M12 3.8l2.5 5.2 5.7.8-4.1 4 1 5.6L12 16.7l-5.1 2.7 1-5.6-4.1-4 5.7-.8z"/></symbol>
+  <symbol id="i-key" viewBox="0 0 24 24"><circle cx="8" cy="15" r="4"/><path d="M11 12l8.5-8.5M16.5 6.5l2.5 2.5M14 9l2 2"/></symbol>
+  <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2.8 12s3.3-6 9.2-6 9.2 6 9.2 6-3.3 6-9.2 6-9.2-6-9.2-6z"/><circle cx="12" cy="12" r="2.6"/></symbol>
+  <symbol id="i-eye-off" viewBox="0 0 24 24"><path d="M2.8 12s3.3-6 9.2-6 9.2 6 9.2 6-3.3 6-9.2 6-9.2-6-9.2-6z"/><path d="M4 4l16 16"/></symbol>
+  <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8.5" r="3.5"/><path d="M5 19.5c1.2-3.4 3.8-5 7-5s5.8 1.6 7 5"/></symbol>
+  <symbol id="i-edit" viewBox="0 0 24 24"><path d="M15.5 5.5l3 3L9 18l-4 1 1-4z"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M5 7h14M10 7V5h4v2M7 7l1 12.5h8L17 7"/></symbol>
+  <symbol id="i-up" viewBox="0 0 24 24"><path d="M12 15.5v-11M7 9l5-5 5 5M5 19.5h14"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5.5" y="10.5" width="13" height="9.5" rx="2"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/></symbol>
+  <symbol id="i-sync" viewBox="0 0 24 24"><path d="M19.5 9.5A7.5 7.5 0 0 0 5.6 8M4.5 14.5A7.5 7.5 0 0 0 18.4 16"/><path d="M5 4.5v3.8h3.8M19 19.5v-3.8h-3.8"/></symbol>
 </svg>
 
 <div id="app" class="vertical booting">
@@ -70,6 +79,7 @@
     <button class="ib" id="settings-btn" title="Settings (Ctrl+,)"><svg><use href="#i-gear"/></svg></button>
     <button class="ib" id="private-btn" title="Private tab (Ctrl+Shift+N)"><svg><use href="#i-mask"/></svg></button>
     <button class="ib" id="layout-btn" title="Tabs on top or side (Ctrl+Shift+S)"><svg><use href="#i-layout"/></svg></button>
+    <button class="ib" id="pw-btn" title="Passwords (Ctrl+Shift+L)"><svg><use href="#i-key"/></svg></button>
     <span class="grow"></span>
     <button id="update-pill" hidden></button>
   </div>
@@ -79,6 +89,15 @@
     <button class="cap" data-win="min" title="Minimize"><svg><use href="#i-min"/></svg></button>
     <button class="cap" data-win="max" title="Maximize"><svg><use href="#i-max"/></svg></button>
     <button class="cap close" data-win="close" title="Close"><svg><use href="#i-close"/></svg></button>
+  </div>
+
+  <div id="offer" role="status" hidden>
+    <span class="ring"></span>
+    <span class="offer-text"></span>
+    <span class="grow"></span>
+    <button class="btn accent" data-offer="save">Save</button>
+    <button class="btn" data-offer="never">Never for this site</button>
+    <button class="ib" data-offer="dismiss" title="Not now"><svg><use href="#i-x"/></svg></button>
   </div>
 
   <main id="slot">
@@ -135,6 +154,16 @@
         <p class="note">Sends Sec-GPC: 1 and sets navigator.globalPrivacyControl. Its legal effect depends on where you live.</p>
         <div id="paused-list"></div>
 
+        <h3>Passwords</h3>
+        <div class="row"><label>Offer to save passwords</label><button class="toggle" data-set="offerPasswords"></button></div>
+        <div class="row"><label>Save new passwords to</label><div class="seg" data-set="saveTo">
+          <button data-v="pc">This PC</button><button data-v="bitwarden">Bitwarden</button>
+        </div></div>
+        <div class="row"><label>Unlock Bitwarden with Windows Hello</label><button class="toggle" data-set="bitwardenHello"></button></div>
+        <div class="row"><label>Saved passwords</label><button class="btn" id="open-passwords"><svg><use href="#i-key"/></svg>Open</button></div>
+        <p class="note">Passwords saved on this PC are kept in Windows Credential Manager, encrypted for your Windows account. Showing, copying or exporting one asks for Windows Hello. Saving to Bitwarden needs Bitwarden unlocked.</p>
+        <div id="never-list"></div>
+
         <h3>Tabs</h3>
         <div class="row"><label>Pause hidden tabs after</label><div class="seg" data-set="suspendMinutes">
           <button data-v="5">5 min</button><button data-v="15">15 min</button><button data-v="60">1 h</button>
@@ -162,8 +191,36 @@
             <div class="about-meta" id="about-meta"></div>
           </div>
         </div>
-        <p class="note">Void has no accounts, sync or telemetry. Pages are rendered by the Microsoft Edge WebView2 runtime, a shared system component, which may send diagnostic data to Microsoft according to your Windows settings.</p>
+        <p class="note">Void has no accounts of its own, no sync and no telemetry. If you connect Bitwarden, Void talks only to the server you chose. Pages are rendered by the Microsoft Edge WebView2 runtime, a shared system component, which may send diagnostic data to Microsoft according to your Windows settings.</p>
         <div class="row"><label>Source code, issues, releases</label><button class="btn" id="repo-btn"><svg><use href="#i-star"/></svg>GitHub</button></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="passwords" class="overlay" hidden>
+    <div class="panel wide">
+      <header><h2>Passwords</h2><button class="ib" data-close title="Close (Esc)"><svg><use href="#i-x"/></svg></button></header>
+      <div class="pw-bar">
+        <label class="pw-search"><svg><use href="#i-search"/></svg><input id="pw-search" placeholder="Search passwords" spellcheck="false" autocomplete="off"></label>
+        <button class="btn" id="pw-add"><svg><use href="#i-plus"/></svg>Add</button>
+        <button class="btn" id="pw-import"><svg><use href="#i-up"/></svg>Import</button>
+        <button class="btn" id="pw-export"><svg><use href="#i-down"/></svg>Export</button>
+      </div>
+      <div class="panel-body">
+        <div id="bw" class="bw"></div>
+        <form id="pw-form" class="pw-form" hidden autocomplete="off">
+          <input name="origin" placeholder="Website, like https://example.com" spellcheck="false">
+          <input name="username" placeholder="Username or email" spellcheck="false">
+          <input name="password" type="password" placeholder="Password">
+          <textarea name="note" rows="2" placeholder="Note (optional)"></textarea>
+          <div class="pw-form-row"><button type="button" class="btn" data-cancel>Cancel</button><button class="btn accent">Save</button></div>
+        </form>
+        <ul id="pw-list"></ul>
+        <div id="pw-empty" class="pw-empty" hidden>
+          <svg><use href="#i-key"/></svg>
+          <p>No saved passwords yet.</p>
+          <p class="note">Void offers to save one when you sign in to a site. You can also import a CSV export from Chrome, Edge, Brave, Firefox or Bitwarden.</p>
+        </div>
       </div>
     </div>
   </section>

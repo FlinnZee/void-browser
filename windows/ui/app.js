@@ -7,7 +7,7 @@ const send = (msg) => host && host.postMessage(msg);
 
 const app = $('#app');
 let state = window.__VOID__ || { tabs: [], active: null, nav: null, settings: {}, app: {} };
-let overlay = null;      // 'cmd' | 'settings' | 'menu' | 'morph' | null
+let overlay = null;      // 'cmd' | 'settings' | 'passwords' | 'menu' | 'morph' | null
 let pending = null;      // data for a UI-initiated overlay, applied when the host opens it
 let cmdMode = 'new';
 let cmdItems = [];
@@ -272,6 +272,22 @@ function renderNav() {
 
   const theme = state.settings.theme || 'dark';
   if (document.documentElement.dataset.theme !== theme) document.documentElement.dataset.theme = theme;
+  renderOffer();
+}
+
+function renderOffer() {
+  const o = state.offer;
+  const bar = $('#offer');
+  const had = app.classList.contains('has-offer');
+  if (o) {
+    const who = o.username ? `<b>${esc(o.username)}</b> on ${esc(o.host)}` : `<b>${esc(o.host)}</b>`;
+    $('.offer-text', bar).innerHTML = (o.update ? `Update the saved password for ${who}?` : `Save password for ${who}?`) +
+      (o.bitwarden ? '<span>to Bitwarden</span>' : '');
+    $('[data-offer="save"]', bar).textContent = o.update ? 'Update' : 'Save';
+  }
+  bar.hidden = !o;
+  app.classList.toggle('has-offer', !!o);
+  if (had !== !!o && !overlay) requestAnimationFrame(reportLayout);
 }
 
 function renderSettings() {
@@ -283,6 +299,9 @@ function renderSettings() {
     for (const b of seg.children) b.classList.toggle('on', b.dataset.v === val);
   }
   for (const t of $$('#settings .toggle')) t.classList.toggle('on', !!s[t.dataset.set]);
+  $('#never-list').innerHTML = (s.neverSave || []).length
+    ? `<p class="note">Never offer to save on:</p>${s.neverSave.map((o) => `<span class="chip">${esc(o.replace(/^https?:\/\//, ''))}<button data-unnever="${esc(o)}" title="Remove">${svg('x')}</button></span>`).join('')}`
+    : '';
   $('#paused-list').innerHTML = (s.paused || []).length
     ? `<p class="note">Shield is paused on:</p>${s.paused.map((h) => `<span class="chip">${esc(h)}<button data-unpause="${esc(h)}" title="Resume">${svg('x')}</button></span>`).join('')}`
     : '';
@@ -331,7 +350,7 @@ function hideSnap() {
 async function hostOpened(what, snap) {
   await showSnap(snap);
   send({ t: 'hide' });
-  const kind = what === 'settings' || what === 'menu' ? what : 'cmd';
+  const kind = ['settings', 'menu', 'passwords'].includes(what) ? what : 'cmd';
   if (overlay && overlay !== kind) closeSections();
   overlay = kind;
   app.classList.add('dim');
@@ -343,6 +362,10 @@ async function hostOpened(what, snap) {
   if (what === 'settings') {
     renderSettings();
     reveal($('#settings'));
+    return;
+  }
+  if (what === 'passwords') {
+    openPasswords();
     return;
   }
   openCmd(what);
@@ -362,6 +385,7 @@ function closeSections() {
 
 function closeOverlay() {
   if (!overlay || overlay === 'morph') return;
+  if (overlay === 'passwords') maskAll();
   overlay = null;
   app.classList.remove('dim');
   const open = $$('.overlay.open');
@@ -492,6 +516,7 @@ $('#cmd-list').addEventListener('pointerdown', (e) => {
 $('#cmd').addEventListener('pointerdown', (e) => { if (e.target.id === 'cmd') closeOverlay(); });
 $('#settings').addEventListener('pointerdown', (e) => { if (e.target.id === 'settings') closeOverlay(); });
 $('#menu').addEventListener('pointerdown', (e) => { if (e.target.id === 'menu') closeOverlay(); });
+$('#passwords').addEventListener('pointerdown', (e) => { if (e.target.id === 'passwords') closeOverlay(); });
 
 
 function openMenu() {
@@ -532,6 +557,304 @@ for (const area of [$('#tabs'), $('#pinned')]) {
     send({ t: 'overlay', what: 'menu' });
   });
 }
+
+
+const pw = { items: [], bw: { state: 'out' }, q: '', connect: false, server: 'bitwarden.com', provider: null, bwKey: '', timers: new Map(), animate: false };
+const PROVIDERS = { 0: 'Authenticator app', 1: 'Email', 3: 'YubiKey' };
+const SOURCE = { pc: 'This PC', bitwarden: 'Bitwarden', org: 'Organization' };
+const MASK = '••••••••••';
+
+function openPasswords() {
+  pw.q = '';
+  pw.animate = true;
+  $('#pw-search').value = '';
+  $('#pw-form').hidden = true;
+  renderPasswords();
+  reveal($('#passwords'));
+  send({ t: 'pw', op: 'list' });
+  $('#pw-search').focus();
+}
+
+function onPw(m) {
+  if (m.op === 'list') {
+    pw.items = m.items || [];
+    pw.bw = m.bw || { state: 'out' };
+    if (pw.bw.state !== 'out') pw.connect = false;
+    renderPasswords();
+  } else if (m.op === 'secret') {
+    showSecret(m.id, m.password);
+  } else if (m.op === 'importing') {
+    toast('Importing passwords');
+  } else if (m.op === 'imported') {
+    const from = m.format && m.format !== 'CSV' ? ` from a ${m.format} export` : '';
+    const skipped = m.skipped ? `, ${m.skipped} skipped` : '';
+    toast(`Imported ${m.saved} passwords${from}${skipped}. The file still holds them in plain text.`, [
+      { label: 'Delete file', primary: true, run: () => send({ t: 'pw', op: 'shred' }) },
+      { label: 'Keep', run: () => {} },
+    ], 0);
+  }
+}
+
+function ago(t) {
+  const s = Math.max(0, Date.now() / 1000 - t);
+  if (s < 60) return 'synced just now';
+  if (s < 3600) return `synced ${Math.floor(s / 60)} min ago`;
+  if (s < 86400) return `synced ${Math.floor(s / 3600)} h ago`;
+  return `synced ${Math.floor(s / 86400)} d ago`;
+}
+
+function renderPasswords() {
+  renderBw();
+  for (const t of pw.timers.values()) clearTimeout(t);
+  pw.timers.clear();
+  const q = pw.q.toLowerCase();
+  const items = pw.items.filter((i) => !q || [i.host, i.username, i.name, i.origin].some((v) => (v || '').toLowerCase().includes(q)));
+  $('#pw-list').innerHTML = items.map((it, n) => {
+    const local = it.source === 'pc';
+    const edit = local ? `<button class="ib" data-act="edit" title="Edit">${svg('edit')}</button><button class="ib" data-act="delete" title="Delete">${svg('trash')}</button>` : '';
+    return `<li class="pw-row" data-id="${esc(it.id)}"${pw.animate ? ` style="--i:${n}"` : ' style="animation:none"'}>${favHtml({ host: it.host, title: it.host })}` +
+      `<div class="pw-who"><span class="pw-host">${esc(it.host)}</span><span class="pw-user">${esc(it.username || it.name || '')}</span></div>` +
+      `<span class="pw-src ${it.source}">${SOURCE[it.source] || ''}</span><span class="pw-pass">${MASK}</span>` +
+      `<div class="pw-acts"><button class="ib" data-act="reveal" title="Show password">${svg('eye')}</button>` +
+      `<button class="ib" data-act="user" title="Copy username">${svg('user')}</button>` +
+      `<button class="ib" data-act="copy" title="Copy password">${svg('copy')}</button>${edit}</div></li>`;
+  }).join('');
+  pw.animate = false;
+  $('#pw-empty').hidden = pw.items.length > 0;
+}
+
+function hideSecret(row, id) {
+  const el = $('.pw-pass', row);
+  el.textContent = MASK;
+  el.classList.remove('shown');
+  $('[data-act="reveal"] use', row).setAttribute('href', '#i-eye');
+  clearTimeout(pw.timers.get(id));
+  pw.timers.delete(id);
+}
+
+function showSecret(id, password) {
+  const row = $(`.pw-row[data-id="${CSS.escape(id)}"]`);
+  if (!row || overlay !== 'passwords') return;
+  const el = $('.pw-pass', row);
+  el.textContent = password;
+  el.classList.add('shown');
+  $('[data-act="reveal"] use', row).setAttribute('href', '#i-eye-off');
+  clearTimeout(pw.timers.get(id));
+  pw.timers.set(id, setTimeout(() => hideSecret(row, id), 20000));
+}
+
+function maskAll() {
+  for (const row of $$('.pw-row')) hideSecret(row, row.dataset.id);
+  for (const i of $$('#passwords input[type=password]')) i.value = '';
+}
+
+function formField(name) {
+  return $('#pw-form').elements.namedItem(name);
+}
+
+function editLogin(it) {
+  const f = $('#pw-form');
+  f.hidden = false;
+  f.dataset.was = it ? it.id : '';
+  formField('origin').value = it ? it.origin : '';
+  formField('username').value = it ? it.username : '';
+  formField('password').value = '';
+  formField('password').placeholder = it ? 'New password (leave empty to keep it)' : 'Password';
+  formField('note').value = it ? it.note || '' : '';
+  (it ? formField('password') : formField('origin')).focus();
+}
+
+$('#pw-list').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-act]');
+  const row = e.target.closest('.pw-row');
+  if (!b || !row) return;
+  const id = row.dataset.id;
+  switch (b.dataset.act) {
+    case 'reveal':
+      if ($('.pw-pass', row).classList.contains('shown')) hideSecret(row, id);
+      else send({ t: 'pw', op: 'reveal', id });
+      break;
+    case 'user':
+      send({ t: 'pw', op: 'copy', what: 'username', id });
+      break;
+    case 'copy':
+      send({ t: 'pw', op: 'copy', what: 'password', id });
+      break;
+    case 'edit':
+      editLogin(pw.items.find((i) => i.id === id));
+      break;
+    case 'delete':
+      if (!b.classList.contains('confirm')) {
+        b.classList.add('confirm');
+        b.title = 'Click again to delete';
+        setTimeout(() => { b.classList.remove('confirm'); b.title = 'Delete'; }, 3000);
+        return;
+      }
+      send({ t: 'pw', op: 'delete', id });
+      break;
+  }
+});
+
+$('#pw-form').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const f = e.target;
+  let origin = formField('origin').value.trim();
+  if (origin && !/^[a-z]+:\/\//i.test(origin)) origin = `https://${origin}`;
+  send({
+    t: 'pw', op: 'save', was: f.dataset.was || '', origin,
+    username: formField('username').value.trim(),
+    password: formField('password').value,
+    note: formField('note').value,
+  });
+  formField('password').value = '';
+  f.hidden = true;
+});
+$('#pw-form [data-cancel]').onclick = () => {
+  formField('password').value = '';
+  $('#pw-form').hidden = true;
+};
+$('#pw-add').onclick = () => editLogin(null);
+$('#pw-import').onclick = () => send({ t: 'pw', op: 'import' });
+$('#pw-export').onclick = () => toast('The exported file holds your passwords in plain text.', [
+  { label: 'Export', primary: true, run: () => send({ t: 'pw', op: 'export' }) },
+  { label: 'Cancel', run: () => {} },
+], 0);
+$('#pw-search').addEventListener('input', (e) => {
+  pw.q = e.target.value.trim();
+  renderPasswords();
+});
+
+function bwMeta(b) {
+  if (b.state === 'open') {
+    const failed = b.failed ? ` · ${b.failed} could not be read` : '';
+    return `${b.email} · ${b.count} logins · ${b.synced ? ago(b.synced) : 'not synced yet'}${failed}`;
+  }
+  if (b.state === 'locked') return `${b.email} · locked`;
+  if (b.state === 'out') return 'Use the logins in your Bitwarden vault on any site.';
+  return b.email || '';
+}
+
+function bwHead(actions = '') {
+  return `<div class="bw-head"><span class="bw-mark">${svg('lock')}</span><div><b>Bitwarden</b><span class="bw-meta"></span></div>${actions}</div>`;
+}
+
+function bwHtml(b) {
+  const step = b.step || {};
+  if (b.state === 'busy') {
+    return bwHead() + `<div class="bw-body"><div class="bw-busy"><span class="spin"></span>${esc(b.busy)}</div></div>`;
+  }
+  if (b.state === 'open') {
+    return bwHead(`<button class="ib" data-bw="sync" title="Sync now">${svg('sync')}</button>` +
+      `<button class="ib" data-bw="lock" title="Lock">${svg('lock')}</button><button class="btn" data-bw="signout">Sign out</button>`);
+  }
+  if (b.state === 'locked') {
+    const unlock = b.hello
+      ? '<button class="btn accent" data-bw="hello">Unlock with Windows Hello</button>'
+      : '<input class="field" id="bw-pass" type="password" placeholder="Master password"><button class="btn accent" data-bw="unlock">Unlock</button>';
+    return bwHead('<button class="btn" data-bw="signout">Sign out</button>') + `<div class="bw-body"><div class="bw-row">${unlock}</div></div>`;
+  }
+  if (b.state === 'step' && step.kind === 'device') {
+    return bwHead() + `<div class="bw-body"><p class="note">Bitwarden emailed you a code to confirm this new device.</p>` +
+      `<div class="bw-row"><input class="field code" id="bw-code" inputmode="numeric" autocomplete="one-time-code" placeholder="Code">` +
+      `<button class="btn accent" data-bw="device">Verify</button><button class="btn" data-bw="cancel">Cancel</button></div></div>`;
+  }
+  if (b.state === 'step') {
+    const providers = (step.providers || []).filter((p) => p in PROVIDERS);
+    if (!providers.length) {
+      return bwHead() + `<div class="bw-body"><p class="note">This account only allows two-step login methods Void does not support yet, such as Duo or a security key. Add an authenticator app or email in your Bitwarden settings to sign in here.</p>` +
+        `<div class="bw-row"><button class="btn" data-bw="cancel">Back</button></div></div>`;
+    }
+    const sel = providers.includes(pw.provider) ? pw.provider : providers[0];
+    const seg = providers.length > 1
+      ? `<div class="seg" data-provider>${providers.map((p) => `<button data-v="${p}" class="${p === sel ? 'on' : ''}">${PROVIDERS[p]}</button>`).join('')}</div>`
+      : '';
+    const say = { 0: 'Enter the 6-digit code from your authenticator app.', 1: 'Enter the code Bitwarden emailed you.', 3: 'Touch your YubiKey to type its code.' }[sel];
+    const email = sel === 1 ? '<button class="btn" data-bw="email">Send code</button>' : '';
+    const cls = sel === 3 ? 'field' : 'field code';
+    return bwHead() + `<div class="bw-body">${seg}<p class="note">${say}</p><div class="bw-row">` +
+      `<input class="${cls}" id="bw-code" autocomplete="one-time-code" placeholder="Code">` +
+      `<button class="btn accent" data-bw="code" data-provider-id="${sel}">Verify</button>${email}<button class="btn" data-bw="cancel">Cancel</button></div></div>`;
+  }
+  if (!pw.connect) return bwHead('<button class="btn accent" data-bw="connect">Connect</button>');
+  const servers = [['bitwarden.com', 'bitwarden.com'], ['bitwarden.eu', 'bitwarden.eu'], ['self', 'Self-hosted']];
+  return bwHead() + `<div class="bw-body">` +
+    `<div class="seg" data-server>${servers.map(([v, l]) => `<button data-v="${v}" class="${v === pw.server ? 'on' : ''}">${l}</button>`).join('')}</div>` +
+    (pw.server === 'self' ? '<input class="field" id="bw-url" placeholder="https://vault.example.com" spellcheck="false">' : '') +
+    '<input class="field" id="bw-email" type="email" placeholder="Email" spellcheck="false">' +
+    '<input class="field" id="bw-pass" type="password" placeholder="Master password">' +
+    '<div class="bw-row"><button class="btn accent" data-bw="signin">Sign in</button><button class="btn" data-bw="close">Cancel</button></div>' +
+    '<p class="note">Your master password stays on this PC. Void derives your keys here, the same way the Bitwarden apps do, and keeps your vault in memory only while it is unlocked. Two-step login with an authenticator app, email or YubiKey works. Duo and security keys are not supported yet.</p></div>';
+}
+
+function renderBw() {
+  const b = pw.bw;
+  const step = b.step || {};
+  const key = [b.state, b.busy, step.kind, (step.providers || []).join(), pw.connect, pw.server, pw.provider, b.hello, b.email].join('|');
+  const box = $('#bw');
+  if (key !== pw.bwKey) {
+    pw.bwKey = key;
+    const keep = new Map($$('input', box).map((i) => [i.id, i.value]));
+    box.innerHTML = bwHtml(b) + '<div class="bw-err" hidden></div>';
+    for (const i of $$('input', box)) if (keep.has(i.id)) i.value = keep.get(i.id);
+    const first = $$('input', box).find((i) => !i.value);
+    if (first && overlay === 'passwords') first.focus();
+  }
+  $('.bw-meta', box).textContent = bwMeta(b);
+  const err = $('.bw-err', box);
+  err.textContent = b.error || '';
+  err.hidden = !b.error;
+}
+
+$('#bw').addEventListener('click', (e) => {
+  const server = e.target.closest('[data-server] button');
+  if (server) {
+    pw.server = server.dataset.v;
+    return renderBw();
+  }
+  const provider = e.target.closest('[data-provider] button');
+  if (provider) {
+    pw.provider = Number(provider.dataset.v);
+    return renderBw();
+  }
+  const b = e.target.closest('[data-bw]');
+  if (!b) return;
+  const val = (id) => ($(`#${id}`)?.value || '').trim();
+  const pass = $('#bw-pass');
+  switch (b.dataset.bw) {
+    case 'connect': pw.connect = true; renderBw(); break;
+    case 'close': pw.connect = false; renderBw(); break;
+    case 'signin': {
+      const host = pw.server === 'self' ? val('bw-url') : pw.server;
+      if (!host || !val('bw-email') || !pass.value) return toast('Enter the server, your email and master password');
+      send({ t: 'pw', op: 'bw-signin', server: host, email: val('bw-email'), password: pass.value });
+      pass.value = '';
+      break;
+    }
+    case 'code':
+      send({ t: 'pw', op: 'bw-code', provider: Number(b.dataset.providerId), code: val('bw-code') });
+      break;
+    case 'device':
+      send({ t: 'pw', op: 'bw-code', code: val('bw-code') });
+      break;
+    case 'email': send({ t: 'pw', op: 'bw-email' }); break;
+    case 'cancel': pw.provider = null; send({ t: 'pw', op: 'bw-cancel' }); break;
+    case 'unlock':
+      if (!pass.value) return;
+      send({ t: 'pw', op: 'bw-unlock', password: pass.value });
+      pass.value = '';
+      break;
+    case 'hello': send({ t: 'pw', op: 'bw-unlock' }); break;
+    case 'sync': send({ t: 'pw', op: 'bw-sync' }); break;
+    case 'lock': send({ t: 'pw', op: 'bw-lock' }); break;
+    case 'signout': pw.connect = false; send({ t: 'pw', op: 'bw-signout' }); break;
+  }
+});
+
+$('#bw').addEventListener('keydown', (e) => {
+  if (e.key !== 'Enter' || e.target.tagName !== 'INPUT') return;
+  e.preventDefault();
+  $('#bw .btn.accent[data-bw]')?.click();
+});
 
 
 let toastTimer = 0;
@@ -615,6 +938,8 @@ $('#settings').addEventListener('click', (e) => {
   }
   const un = e.target.closest('[data-unpause]');
   if (un) return send({ t: 'set', key: 'unpause', value: un.dataset.unpause });
+  const nv = e.target.closest('[data-unnever]');
+  if (nv) return send({ t: 'set', key: 'unnever', value: nv.dataset.unnever });
   if (e.target.closest('[data-close]')) return closeOverlay();
 });
 
@@ -623,6 +948,9 @@ $('#install-btn').onclick = () => send({ t: 'install' });
 $('#default-btn').onclick = () => send({ t: 'default' });
 $('#clear-history').onclick = () => send({ t: 'clearHistory' });
 $('#repo-btn').onclick = () => { closeOverlay(); send({ t: 'open', url: state.app.repo }); };
+$('#open-passwords').onclick = () => send({ t: 'cmd', name: 'passwords' });
+$('#pw-btn').onclick = () => send({ t: 'cmd', name: 'passwords' });
+for (const b of $$('[data-offer]')) b.addEventListener('click', () => send({ t: 'pw', op: 'offer', act: b.dataset.offer }));
 
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && overlay) { e.preventDefault(); closeOverlay(); }
@@ -662,7 +990,10 @@ if (host) {
         break;
       }
       case 'toast':
-        toast(m.text);
+        toast(m.text, [], Math.max(3000, m.text.length * 45));
+        break;
+      case 'pw':
+        onPw(m);
         break;
       case 'smoke':
         if (m.type && overlay === 'cmd') {
