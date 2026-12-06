@@ -31,6 +31,8 @@ The shell around it is native Rust and a tiny HTML/CSS interface.
 - **HTTPS first.** Plain http links are tried over https first, with a fallback for sites that have no working certificate.
 - **Global Privacy Control** header and property, on by default.
 - **Private tabs** (`Ctrl+Shift+N`) with their own cookie jar that is gone when the last private tab closes.
+- **Passwords.** Void offers to save a login after you sign in and fills it from a small picker on the login field, only after you click. Logins are kept in Windows Credential Manager, encrypted for your Windows account, and showing, copying or exporting one asks for Windows Hello. Import from Chrome, Edge, Brave, Firefox or Bitwarden exports, export as CSV (`Ctrl+Shift+L`).
+- **Bitwarden built in.** Sign in to bitwarden.com, bitwarden.eu or your own server from the passwords panel, with no extension or separate app. Your vault is decrypted on your PC, kept in memory only while it is unlocked, and can be unlocked again with Windows Hello.
 - **Reading progress** in the tab row, picture-in-picture (`Ctrl+Shift+P`), dark and light themes.
 - **Updates** are checked once a day against signed release manifests and applied on the next launch. Void never restarts itself.
 
@@ -62,6 +64,7 @@ The exe is not code-signed yet, so SmartScreen may show a warning the first time
 | History | `Ctrl+H` |
 | Downloads | `Ctrl+J` |
 | Private tab | `Ctrl+Shift+N` |
+| Passwords | `Ctrl+Shift+L` |
 | Duplicate tab | `Ctrl+Shift+D` |
 | Fold sidebar / tabs on top | `Ctrl+B` / `Ctrl+Shift+S` |
 | Picture-in-picture | `Ctrl+Shift+P` |
@@ -80,7 +83,7 @@ cargo build --release
 
 The result is `windows/target/release/void.exe`. The UI in `windows/ui` is plain HTML, CSS and JavaScript embedded into the exe at build time, so there is no Node step.
 
-The platform-independent parts (address parsing, link cleaning, Shield matching, update verification, history ranking) live in `windows/core` and their tests run anywhere:
+The platform-independent parts (address parsing, link cleaning, Shield matching, update verification, history ranking, password import and export, the Bitwarden client and its crypto) live in `windows/core` and their tests run anywhere:
 
 ```
 cd windows
@@ -96,7 +99,9 @@ Bumping `version` in `windows/Cargo.toml` on `main` is the whole release process
 ## Known issues
 
 - Only the Lite Shield level exists so far. A full filter-list engine is planned, see [ROADMAP.md](ROADMAP.md).
-- Extensions, bookmarks, split view and a password manager are not in this version. WebView2's own password saving is enabled for normal tabs.
+- Extensions, bookmarks and split view are not in this version.
+- Logins saved by the engine's own password saving in 0.1.0 are not carried over. Sign in once more and let Void save them.
+- Bitwarden: two-step login with an authenticator app, email or YubiKey works. Duo, security keys (FIDO2) and SSO do not yet, and neither do vaults that use Bitwarden's newest encryption format. Void can add new items to your Bitwarden vault but does not edit existing ones. Passkeys are not supported.
 - WebView2 is Edge's engine. One open page costs about what it costs in Edge; the savings come from tabs that are paused or unloaded.
 - The WebView2 runtime may send diagnostic data to Microsoft according to your Windows settings. Void itself sends nothing besides the daily update check, which can be turned off.
 
@@ -105,3 +110,5 @@ Bumping `version` in `windows/Cargo.toml` on `main` is the whole release process
 Made by **dr.v0id · TK NiRMAL**. Third-party code and data are listed in [CREDITS.md](CREDITS.md) and [DEPENDENCIES.md](DEPENDENCIES.md).
 
 Released under the [MIT License](LICENSE).
+
+Bitwarden is a trademark of Bitwarden, Inc. Void is not affiliated with it.
