@@ -3,6 +3,12 @@
 ## Unreleased
 
 - Google is the default search engine for new installs. Existing settings are kept.
+- Passwords: Void offers to save a login after a successful sign-in and fills it from an account picker on the login field. Logins are stored in Windows Credential Manager, and showing, copying or exporting one asks for Windows Hello.
+- Passwords panel (`Ctrl+Shift+L`) to search, view, edit, add and delete logins, with import from Chrome, Edge, Brave, Firefox and Bitwarden exports and export to CSV.
+- Bitwarden built in: sign in to bitwarden.com, bitwarden.eu or a self-hosted server, with two-step login by authenticator app, email or YubiKey. Bitwarden logins show up in the account picker, new logins can be saved to Bitwarden, and the vault can be unlocked with Windows Hello.
+- Copied passwords stay out of clipboard history and are cleared after 30 seconds.
+- The engine's own password saving is turned off, so it no longer competes with Void's.
+- Uninstalling with "delete my data" also removes the Bitwarden session and asks separately about saved passwords.
 
 ## 0.1.0 (2026-12-06)
 
