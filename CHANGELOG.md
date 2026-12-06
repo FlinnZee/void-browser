@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Google is the default search engine for new installs. Existing settings are kept.
+
 ## 0.1.0 (2026-12-06)
 
 First public build.
