@@ -45,6 +45,13 @@ impl Drop for Key {
     }
 }
 
+/// Bytes from the system's secure random source.
+pub fn random(n: usize) -> Result<Vec<u8>, String> {
+    let mut b = vec![0u8; n];
+    getrandom::getrandom(&mut b).map_err(|e| e.to_string())?;
+    Ok(b)
+}
+
 pub fn wipe(bytes: &mut [u8]) {
     for b in bytes.iter_mut() {
         // Volatile so the compiler keeps the write to memory that is about to be freed.

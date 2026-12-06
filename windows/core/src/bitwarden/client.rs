@@ -55,6 +55,8 @@ pub struct Account {
     pub kdf: Kdf,
     pub refresh_token: String,
     pub user_key: String,
+    /// Sent again with every sync, so it is not kept between runs.
+    #[serde(skip)]
     pub private_key: Option<String>,
     pub remember: Option<String>,
     #[serde(default)]
@@ -386,6 +388,15 @@ fn session_from_token(p: &Pending, v: &Value, remembered: Option<&str>) -> Resul
     })
 }
 
+/// A random version 4 UUID, used once per install as the device identifier.
+pub fn new_device_id() -> String {
+    let mut b = crypto::random(16).unwrap_or_else(|_| vec![0; 16]);
+    b[6] = (b[6] & 0x0f) | 0x40;
+    b[8] = (b[8] & 0x3f) | 0x80;
+    let h: String = b.iter().map(|x| format!("{x:02x}")).collect();
+    format!("{}-{}-{}-{}-{}", &h[..8], &h[8..12], &h[12..16], &h[16..20], &h[20..])
+}
+
 /// The user id is the `sub` claim of the access token.
 fn token_subject(token: &str) -> Option<String> {
     let payload = token.split('.').nth(1)?;
@@ -547,6 +558,19 @@ fn api_call(
 pub fn sync(t: &dyn Transport, dev: &Device, s: &mut Session) -> Result<(Vec<Item>, usize), String> {
     let v = api_call(t, dev, s, "GET", "/sync?excludeDomains=true", None)?;
     let profile = field(&v, "profile");
+    let wrapped = text(profile, "privateKey").or_else(|| {
+        let pair = field(field(profile, "accountKeys"), "publicKeyEncryptionKeyPair");
+        text(pair, "wrappedPrivateKey")
+    });
+    if let Some(enc) = wrapped
+        && let Ok(der) = crypto::decrypt(enc, &s.user)
+    {
+        if let Some(old) = s.private.as_mut() {
+            crypto::wipe(old);
+        }
+        s.private = Some(der);
+        s.account.private_key = Some(enc.to_string());
+    }
     s.orgs.clear();
     if let (Some(private), Some(orgs)) = (&s.private, field(profile, "organizations").as_array()) {
         for o in orgs {
@@ -740,6 +764,15 @@ mod tests {
         assert!(!token.contains("password=pw&"));
         assert!(seen[3].1.contains("twoFactorToken=123456&twoFactorProvider=0&twoFactorRemember=1"));
         assert!(seen[4].1.ends_with("newDeviceOtp=99"));
+    }
+
+    #[test]
+    fn device_ids() {
+        let a = new_device_id();
+        assert_eq!(a.len(), 36);
+        assert_eq!(&a[14..15], "4");
+        assert!(matches!(&a[19..20], "8" | "9" | "a" | "b"));
+        assert_ne!(a, new_device_id());
     }
 
     #[test]
