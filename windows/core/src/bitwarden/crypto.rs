@@ -103,7 +103,12 @@ pub fn master_key(password: &str, salt: &str, kdf: &Kdf) -> Result<[u8; 32], Str
             if iterations < 5000 {
                 return Err("The account's KDF settings are too weak.".into());
             }
-            pbkdf2::pbkdf2_hmac::<Sha256>(password.as_bytes(), salt.as_bytes(), iterations, &mut out);
+            pbkdf2::pbkdf2_hmac::<Sha256>(
+                password.as_bytes(),
+                salt.as_bytes(),
+                iterations,
+                &mut out,
+            );
         }
         Kdf::Argon2id {
             iterations,
@@ -152,7 +157,8 @@ pub fn raw_key(master_key: &[u8; 32]) -> Key {
 }
 
 fn b64(s: &str) -> Result<Vec<u8>, String> {
-    B64.decode(s.trim()).map_err(|_| "bad base64 in encrypted value".to_string())
+    B64.decode(s.trim())
+        .map_err(|_| "bad base64 in encrypted value".to_string())
 }
 
 /// Decrypts a symmetric EncString (type 0 or 2).
@@ -162,14 +168,18 @@ pub fn decrypt(enc: &str, key: &Key) -> Result<Vec<u8>, String> {
     let (iv, data, mac) = match (kind, parts.as_slice(), &key.mac) {
         ("2", [iv, data, mac], Some(_)) => (b64(iv)?, b64(data)?, Some(b64(mac)?)),
         ("0", [iv, data], None) => (b64(iv)?, b64(data)?, None),
-        ("7", ..) => return Err("This Bitwarden account uses a newer encryption format that Void does not support yet.".into()),
+        ("7", ..) => return Err(
+            "This Bitwarden account uses a newer encryption format that Void does not support yet."
+                .into(),
+        ),
         _ => return Err(format!("unsupported encryption type {kind}")),
     };
     if let (Some(mac), Some(mac_key)) = (mac, &key.mac) {
         let mut h = HmacSha256::new_from_slice(mac_key).map_err(|e| e.to_string())?;
         h.update(&iv);
         h.update(&data);
-        h.verify_slice(&mac).map_err(|_| "MAC mismatch".to_string())?;
+        h.verify_slice(&mac)
+            .map_err(|_| "MAC mismatch".to_string())?;
     }
     let iv: [u8; 16] = iv.try_into().map_err(|_| "bad IV length")?;
     cbc::Decryptor::<Aes256>::new(&key.enc.into(), &iv.into())
@@ -192,7 +202,12 @@ pub fn encrypt(plain: &[u8], key: &Key) -> Result<String, String> {
     h.update(&iv);
     h.update(&data);
     let mac = h.finalize().into_bytes();
-    Ok(format!("2.{}|{}|{}", B64.encode(iv), B64.encode(data), B64.encode(mac)))
+    Ok(format!(
+        "2.{}|{}|{}",
+        B64.encode(iv),
+        B64.encode(data),
+        B64.encode(mac)
+    ))
 }
 
 /// Decrypts an organization key (type 3 or 4) with the user's PKCS#8 private key.
@@ -215,10 +230,19 @@ mod tests {
     // Vectors from the Bitwarden SDK's own tests.
     #[test]
     fn pbkdf2_hash() {
-        let kdf = Kdf::Pbkdf2 { iterations: 100_000 };
-        for salt in ["test@bitwarden.com", "TEST@bitwarden.com", " test@bitwarden.com"] {
+        let kdf = Kdf::Pbkdf2 {
+            iterations: 100_000,
+        };
+        for salt in [
+            "test@bitwarden.com",
+            "TEST@bitwarden.com",
+            " test@bitwarden.com",
+        ] {
             let mk = master_key("asdfasdf", &email_salt(salt), &kdf).unwrap();
-            assert_eq!(master_hash(&mk, "asdfasdf"), "wmyadRMyBZOH7P/a/ucTCbSghKgdzDpPqUnu/DAVtSw=");
+            assert_eq!(
+                master_hash(&mk, "asdfasdf"),
+                "wmyadRMyBZOH7P/a/ucTCbSghKgdzDpPqUnu/DAVtSw="
+            );
         }
     }
 
@@ -230,12 +254,17 @@ mod tests {
             parallelism: 2,
         };
         let mk = master_key("asdfasdf", "test_salt", &kdf).unwrap();
-        assert_eq!(master_hash(&mk, "asdfasdf"), "PR6UjYmjmppTYcdyTiNbAhPJuQQOmynKbdEl1oyi/iQ=");
+        assert_eq!(
+            master_hash(&mk, "asdfasdf"),
+            "PR6UjYmjmppTYcdyTiNbAhPJuQQOmynKbdEl1oyi/iQ="
+        );
     }
 
     #[test]
     fn legacy_user_key() {
-        let kdf = Kdf::Pbkdf2 { iterations: 600_000 };
+        let kdf = Kdf::Pbkdf2 {
+            iterations: 600_000,
+        };
         let mk = master_key("asdfasdfasdf", "legacy@bitwarden.com", &kdf).unwrap();
         let enc = "0.8UClLa8IPE1iZT7chy5wzQ==|6PVfHnVk5S3XqEtQemnM5yb4JodxmPkkWzmDRdfyHtjORmvxqlLX40tBJZ+CKxQWmS8tpEB5w39rbgHg/gqs0haGdZG4cPbywsgGzxZ7uNI=";
         let user = decrypt(enc, &raw_key(&mk)).unwrap();
@@ -263,7 +292,11 @@ mod tests {
     #[test]
     fn rejects_unknown_types() {
         let key = Key::generate().unwrap();
-        assert!(decrypt("7.AAAA", &key).unwrap_err().contains("newer encryption"));
+        assert!(
+            decrypt("7.AAAA", &key)
+                .unwrap_err()
+                .contains("newer encryption")
+        );
         assert!(decrypt("9.x|y|z", &key).is_err());
         assert!(decrypt("nonsense", &key).is_err());
     }

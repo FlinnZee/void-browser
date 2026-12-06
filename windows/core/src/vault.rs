@@ -54,8 +54,23 @@ pub fn parse_import(text: &str) -> Result<Import, String> {
         .map(|h| h.trim().to_ascii_lowercase())
         .collect();
     let col = |names: &[&str]| header.iter().position(|h| names.contains(&h.as_str()));
-    let url = col(&["url", "login_uri", "uri", "website", "web site", "origin", "login url"]);
-    let user = col(&["username", "login_username", "user", "login", "email", "user name"]);
+    let url = col(&[
+        "url",
+        "login_uri",
+        "uri",
+        "website",
+        "web site",
+        "origin",
+        "login url",
+    ]);
+    let user = col(&[
+        "username",
+        "login_username",
+        "user",
+        "login",
+        "email",
+        "user name",
+    ]);
     let pass = col(&["password", "login_password"]);
     let note = col(&["note", "notes", "extra", "comment"]);
     let kind = col(&["type"]);
@@ -107,11 +122,14 @@ pub fn parse_import(text: &str) -> Result<Import, String> {
 }
 
 fn parse_bitwarden_json(text: &str) -> Result<Import, String> {
-    let v: Value = serde_json::from_str(text).map_err(|_| "This JSON file is not a Bitwarden export.")?;
+    let v: Value =
+        serde_json::from_str(text).map_err(|_| "This JSON file is not a Bitwarden export.")?;
     if v["encrypted"] == true {
         return Err("This is an encrypted Bitwarden export. Export again without a password, or sign in to Bitwarden in Void instead.".into());
     }
-    let items = v["items"].as_array().ok_or("This JSON file is not a Bitwarden export.")?;
+    let items = v["items"]
+        .as_array()
+        .ok_or("This JSON file is not a Bitwarden export.")?;
     let mut out = Import {
         format: "Bitwarden",
         ..Import::default()
@@ -122,7 +140,12 @@ fn parse_bitwarden_json(text: &str) -> Result<Import, String> {
         let password = login["password"].as_str().unwrap_or("");
         let origins: Vec<String> = login["uris"]
             .as_array()
-            .map(|u| u.iter().filter_map(|u| u["uri"].as_str()).filter_map(origin).collect())
+            .map(|u| {
+                u.iter()
+                    .filter_map(|u| u["uri"].as_str())
+                    .filter_map(origin)
+                    .collect()
+            })
             .unwrap_or_default();
         if password.is_empty() || origins.is_empty() {
             out.skipped += 1;
@@ -217,9 +240,7 @@ pub fn bitwarden_matches(uri: &str, rule: Option<u64>, page: &str) -> bool {
             let (Ok(saved), Some(host)) = (saved, page_url.host_str()) else {
                 return false;
             };
-            saved
-                .host_str()
-                .is_some_and(|h| domain::same_site(h, host))
+            saved.host_str().is_some_and(|h| domain::same_site(h, host))
         }
         Some(1) => saved.is_ok_and(|s| {
             s.host_str() == page_url.host_str()
@@ -321,7 +342,10 @@ mod tests {
             \"https://accounts.example.com\",\"eve\",\"pw\",,\"https://accounts.example.com\",\"{1}\",\"1\",\"1\",\"1\"\n";
         let r = parse_import(csv).unwrap();
         assert_eq!(r.format, "Firefox");
-        assert_eq!(r.logins, vec![login("https://accounts.example.com", "eve", "pw")]);
+        assert_eq!(
+            r.logins,
+            vec![login("https://accounts.example.com", "eve", "pw")]
+        );
     }
 
     #[test]
@@ -406,8 +430,14 @@ mod tests {
 
     #[test]
     fn secrets_pack() {
-        assert_eq!(unpack_secret(&pack_secret("pw", "")), ("pw".into(), "".into()));
-        assert_eq!(unpack_secret(&pack_secret("p w", "line\nnote")), ("p w".into(), "line\nnote".into()));
+        assert_eq!(
+            unpack_secret(&pack_secret("pw", "")),
+            ("pw".into(), "".into())
+        );
+        assert_eq!(
+            unpack_secret(&pack_secret("p w", "line\nnote")),
+            ("p w".into(), "line\nnote".into())
+        );
         let long = "é".repeat(2000);
         let b = pack_secret("pw", &long);
         assert!(b.len() <= MAX_SECRET);

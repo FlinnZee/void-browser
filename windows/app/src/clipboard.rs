@@ -58,9 +58,18 @@ pub fn copy(hwnd: HWND, text: &str, secret: bool) -> bool {
     if secret {
         unsafe {
             let zero = 0u32.to_le_bytes();
-            put(RegisterClipboardFormatW(w!("ExcludeClipboardContentFromMonitorProcessing")), &zero);
-            put(RegisterClipboardFormatW(w!("CanIncludeInClipboardHistory")), &zero);
-            put(RegisterClipboardFormatW(w!("CanUploadToCloudClipboard")), &zero);
+            put(
+                RegisterClipboardFormatW(w!("ExcludeClipboardContentFromMonitorProcessing")),
+                &zero,
+            );
+            put(
+                RegisterClipboardFormatW(w!("CanIncludeInClipboardHistory")),
+                &zero,
+            );
+            put(
+                RegisterClipboardFormatW(w!("CanUploadToCloudClipboard")),
+                &zero,
+            );
         }
     }
     let _ = unsafe { CloseClipboard() };

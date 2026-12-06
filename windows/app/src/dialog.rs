@@ -55,7 +55,13 @@ pub fn open(owner: HWND, title: &str, filters: &[(&str, &str)]) -> Option<PathBu
     run().map_err(|e| log!("open dialog: {e}")).ok()
 }
 
-pub fn save(owner: HWND, title: &str, name: &str, ext: &str, filters: &[(&str, &str)]) -> Option<PathBuf> {
+pub fn save(
+    owner: HWND,
+    title: &str,
+    name: &str,
+    ext: &str,
+    filters: &[(&str, &str)],
+) -> Option<PathBuf> {
     let run = || -> windows::core::Result<PathBuf> {
         unsafe {
             let d: IFileSaveDialog = CoCreateInstance(&FileSaveDialog, None, CLSCTX_INPROC_SERVER)?;

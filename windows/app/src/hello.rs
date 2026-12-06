@@ -32,7 +32,9 @@ pub fn forget() {
 /// Windows Hello set up there is nothing to check against, so it says so once
 /// and goes ahead.
 pub fn verify(app: &mut App, reason: &str, then: impl FnOnce(&mut App, bool) + Send + 'static) {
-    let recent = PASSED.with(|p| p.get()).is_some_and(|t| t.elapsed() < GRACE);
+    let recent = PASSED
+        .with(|p| p.get())
+        .is_some_and(|t| t.elapsed() < GRACE);
     if recent || app.smoke.is_some() {
         then(app, true);
         return;
@@ -92,8 +94,12 @@ fn request(app: &mut App, reason: &str, then: Then) {
             } else {
                 let why = match result {
                     Ok(UserConsentVerificationResult::Canceled) => "Windows Hello was cancelled.",
-                    Ok(UserConsentVerificationResult::RetriesExhausted) => "Too many tries. Try again later.",
-                    Ok(UserConsentVerificationResult::DeviceBusy) => "Windows Hello is busy. Try again.",
+                    Ok(UserConsentVerificationResult::RetriesExhausted) => {
+                        "Too many tries. Try again later."
+                    }
+                    Ok(UserConsentVerificationResult::DeviceBusy) => {
+                        "Windows Hello is busy. Try again."
+                    }
                     _ => "Windows Hello did not confirm it is you.",
                 };
                 ui::toast(app, why);

@@ -207,7 +207,12 @@ fn now() -> u64 {
         .unwrap_or(0)
 }
 
-fn prelogin(t: &dyn Transport, dev: &Device, identity: &str, email: &str) -> Result<(Kdf, String), String> {
+fn prelogin(
+    t: &dyn Transport,
+    dev: &Device,
+    identity: &str,
+    email: &str,
+) -> Result<(Kdf, String), String> {
     let body = serde_json::to_vec(&json!({ "email": email })).unwrap_or_default();
     let send = |path: &str| {
         let h = headers(dev);
@@ -289,7 +294,12 @@ pub fn start(
     Ok((step, pending))
 }
 
-pub fn finish(t: &dyn Transport, dev: &Device, pending: &mut Pending, code: Code) -> Result<Step, String> {
+pub fn finish(
+    t: &dyn Transport,
+    dev: &Device,
+    pending: &mut Pending,
+    code: Code,
+) -> Result<Step, String> {
     let extra: Vec<(&str, String)> = match code {
         Code::TwoFactor { provider, token } => vec![
             ("twoFactorToken", token.trim().replace(' ', "")),
@@ -328,7 +338,10 @@ fn token(
         method: "POST",
         url: format!("{identity}/connect/token"),
         headers: h,
-        body: Some(("application/x-www-form-urlencoded; charset=utf-8", form(&fields))),
+        body: Some((
+            "application/x-www-form-urlencoded; charset=utf-8",
+            form(&fields),
+        )),
     })?;
     let v = parse(&res);
     if res.status == 200 {
@@ -341,7 +354,11 @@ fn token(
                 .as_array()
                 .map(|a| {
                     a.iter()
-                        .filter_map(|x| x.as_u64().map(|n| n as u32).or_else(|| x.as_str()?.parse().ok()))
+                        .filter_map(|x| {
+                            x.as_u64()
+                                .map(|n| n as u32)
+                                .or_else(|| x.as_str()?.parse().ok())
+                        })
                         .collect()
                 })
                 .unwrap_or_default(),
@@ -362,8 +379,9 @@ fn token(
 fn session_from_token(p: &Pending, v: &Value, remembered: Option<&str>) -> Result<Session, String> {
     let access = text(v, "access_token").ok_or("The server sent no access token.")?;
     let refresh = text(v, "refresh_token").ok_or("The server sent no refresh token.")?;
-    let user_key = text(v, "Key")
-        .ok_or("This account has no encryption key. Finish setting it up in the Bitwarden web vault.")?;
+    let user_key = text(v, "Key").ok_or(
+        "This account has no encryption key. Finish setting it up in the Bitwarden web vault.",
+    )?;
     let account = Account {
         server: p.server.clone(),
         email: p.email.clone(),
@@ -372,9 +390,7 @@ fn session_from_token(p: &Pending, v: &Value, remembered: Option<&str>) -> Resul
         refresh_token: refresh.to_string(),
         user_key: user_key.to_string(),
         private_key: text(v, "PrivateKey").map(str::to_string),
-        remember: text(v, "TwoFactorToken")
-            .or(remembered)
-            .map(str::to_string),
+        remember: text(v, "TwoFactorToken").or(remembered).map(str::to_string),
         user_id: token_subject(access).unwrap_or_default(),
     };
     let (user, private) = open_keys(&account, &p.master)?;
@@ -394,7 +410,14 @@ pub fn new_device_id() -> String {
     b[6] = (b[6] & 0x0f) | 0x40;
     b[8] = (b[8] & 0x3f) | 0x80;
     let h: String = b.iter().map(|x| format!("{x:02x}")).collect();
-    format!("{}-{}-{}-{}-{}", &h[..8], &h[8..12], &h[12..16], &h[16..20], &h[20..])
+    format!(
+        "{}-{}-{}-{}-{}",
+        &h[..8],
+        &h[8..12],
+        &h[12..16],
+        &h[16..20],
+        &h[20..]
+    )
 }
 
 /// The user id is the `sub` claim of the access token.
@@ -476,7 +499,10 @@ pub fn send_email_code(t: &dyn Transport, dev: &Device, p: &Pending) -> Result<(
         method: "POST",
         url: format!("{api}/two-factor/send-email-login"),
         headers: h,
-        body: Some(("application/json", serde_json::to_vec(&body).unwrap_or_default())),
+        body: Some((
+            "application/json",
+            serde_json::to_vec(&body).unwrap_or_default(),
+        )),
     })?;
     if res.status == 200 || res.status == 204 {
         Ok(())
@@ -499,7 +525,10 @@ fn authorize(t: &dyn Transport, dev: &Device, s: &mut Session) -> Result<String,
         method: "POST",
         url: format!("{identity}/connect/token"),
         headers: headers(dev),
-        body: Some(("application/x-www-form-urlencoded; charset=utf-8", form(&fields))),
+        body: Some((
+            "application/x-www-form-urlencoded; charset=utf-8",
+            form(&fields),
+        )),
     })?;
     let v = parse(&res);
     if res.status != 200 {
@@ -508,7 +537,9 @@ fn authorize(t: &dyn Transport, dev: &Device, s: &mut Session) -> Result<String,
         }
         return Err(server_error(&v, res.status));
     }
-    s.access = text(&v, "access_token").ok_or("The server sent no access token.")?.to_string();
+    s.access = text(&v, "access_token")
+        .ok_or("The server sent no access token.")?
+        .to_string();
     if s.account.user_id.is_empty() {
         s.account.user_id = token_subject(&s.access).unwrap_or_default();
     }
@@ -531,7 +562,12 @@ fn api_call(
     let (_, api) = endpoints(&s.account.server)?;
     let mut h = headers(dev);
     h.push(("Authorization", format!("Bearer {token}")));
-    let body = body.map(|b| ("application/json", serde_json::to_vec(&b).unwrap_or_default()));
+    let body = body.map(|b| {
+        (
+            "application/json",
+            serde_json::to_vec(&b).unwrap_or_default(),
+        )
+    });
     let res = t.send(Request {
         method,
         url: format!("{api}{path}"),
@@ -551,7 +587,11 @@ fn api_call(
 
 /// Downloads and decrypts every login item the account can see. Items that
 /// fail to decrypt are skipped and counted.
-pub fn sync(t: &dyn Transport, dev: &Device, s: &mut Session) -> Result<(Vec<Item>, usize), String> {
+pub fn sync(
+    t: &dyn Transport,
+    dev: &Device,
+    s: &mut Session,
+) -> Result<(Vec<Item>, usize), String> {
     let v = api_call(t, dev, s, "GET", "/sync?excludeDomains=true", None)?;
     let profile = field(&v, "profile");
     let wrapped = text(profile, "privateKey").or_else(|| {
@@ -697,7 +737,10 @@ mod tests {
 
     impl Transport for Fake {
         fn send(&self, req: Request) -> Result<Response, String> {
-            let body = req.body.map(|b| String::from_utf8_lossy(&b.1).into_owned()).unwrap_or_default();
+            let body = req
+                .body
+                .map(|b| String::from_utf8_lossy(&b.1).into_owned())
+                .unwrap_or_default();
             self.seen.borrow_mut().push((req.url, body));
             let (status, v) = self.replies.borrow_mut().remove(0);
             Ok(Response {
@@ -721,11 +764,20 @@ mod tests {
 
     #[test]
     fn endpoint_choices() {
-        assert_eq!(endpoints("bitwarden.com").unwrap().0, "https://identity.bitwarden.com");
-        assert_eq!(endpoints("bitwarden.eu").unwrap().1, "https://api.bitwarden.eu");
+        assert_eq!(
+            endpoints("bitwarden.com").unwrap().0,
+            "https://identity.bitwarden.com"
+        );
+        assert_eq!(
+            endpoints("bitwarden.eu").unwrap().1,
+            "https://api.bitwarden.eu"
+        );
         assert_eq!(
             endpoints("https://vault.example.com/").unwrap(),
-            ("https://vault.example.com/identity".into(), "https://vault.example.com/api".into())
+            (
+                "https://vault.example.com/identity".into(),
+                "https://vault.example.com/api".into()
+            )
         );
         assert!(endpoints("http://vault.example.com").is_err());
         assert!(endpoints("http://localhost:8222").is_ok());
@@ -738,27 +790,52 @@ mod tests {
             replies: RefCell::new(vec![
                 (404, json!({})),
                 prelogin_reply(),
-                (400, json!({ "error": "invalid_grant", "TwoFactorProviders2": { "1": { "Email": "a***@x.com" }, "0": null } })),
-                (400, json!({ "error": "invalid_grant", "ErrorModel": { "Message": "new device verification required" } })),
+                (
+                    400,
+                    json!({ "error": "invalid_grant", "TwoFactorProviders2": { "1": { "Email": "a***@x.com" }, "0": null } }),
+                ),
+                (
+                    400,
+                    json!({ "error": "invalid_grant", "ErrorModel": { "Message": "new device verification required" } }),
+                ),
                 (400, json!({ "ErrorModel": { "Message": "Invalid code." } })),
             ]),
             seen: RefCell::new(Vec::new()),
         };
-        let (step, mut pending) = start(&fake, &dev(), "bitwarden.com", "A@x.com ", "pw", None).unwrap();
+        let (step, mut pending) =
+            start(&fake, &dev(), "bitwarden.com", "A@x.com ", "pw", None).unwrap();
         assert!(matches!(step, Step::TwoFactor(ref p) if *p == vec![0, 1]));
-        let step = finish(&fake, &dev(), &mut pending, Code::TwoFactor { provider: 0, token: "123 456".into() }).unwrap();
+        let step = finish(
+            &fake,
+            &dev(),
+            &mut pending,
+            Code::TwoFactor {
+                provider: 0,
+                token: "123 456".into(),
+            },
+        )
+        .unwrap();
         assert!(matches!(step, Step::NewDevice));
-        let err = finish(&fake, &dev(), &mut pending, Code::NewDevice("99".into())).err().unwrap();
+        let err = finish(&fake, &dev(), &mut pending, Code::NewDevice("99".into()))
+            .err()
+            .unwrap();
         assert_eq!(err, "Invalid code.");
 
         let seen = fake.seen.borrow();
-        assert!(seen[0].0.ends_with("/identity/accounts/prelogin/password") || seen[0].0.ends_with("/accounts/prelogin/password"));
+        assert!(
+            seen[0].0.ends_with("/identity/accounts/prelogin/password")
+                || seen[0].0.ends_with("/accounts/prelogin/password")
+        );
         assert!(seen[1].0.ends_with("/accounts/prelogin"));
         let token = &seen[2].1;
         assert!(token.contains("username=a%40x.com"));
         assert!(token.contains("client_id=cli"));
         assert!(!token.contains("password=pw&"));
-        assert!(seen[3].1.contains("twoFactorToken=123456&twoFactorProvider=0&twoFactorRemember=1"));
+        assert!(
+            seen[3]
+                .1
+                .contains("twoFactorToken=123456&twoFactorProvider=0&twoFactorRemember=1")
+        );
         assert!(seen[4].1.ends_with("newDeviceOtp=99"));
     }
 
@@ -794,20 +871,29 @@ mod tests {
                 ]
             }
         });
-        let trashed = json!({ "id": "c2", "type": 1, "deletedDate": "2026-01-01T00:00:00Z", "name": "x" });
+        let trashed =
+            json!({ "id": "c2", "type": 1, "deletedDate": "2026-01-01T00:00:00Z", "name": "x" });
         let access = format!("h.{}.s", URL_SAFE_NO_PAD.encode(br#"{"sub":"u-1"}"#));
         let note = json!({ "id": "c3", "type": 2, "name": "x" });
         let fake = Fake {
             replies: RefCell::new(vec![
                 prelogin_reply(),
-                (200, json!({ "access_token": access, "refresh_token": "RT", "expires_in": 3600, "Key": wrapped })),
-                (200, json!({ "profile": { "organizations": [] }, "ciphers": [cipher, trashed, note] })),
+                (
+                    200,
+                    json!({ "access_token": access, "refresh_token": "RT", "expires_in": 3600, "Key": wrapped }),
+                ),
+                (
+                    200,
+                    json!({ "profile": { "organizations": [] }, "ciphers": [cipher, trashed, note] }),
+                ),
                 (200, json!({ "id": "c9" })),
             ]),
             seen: RefCell::new(Vec::new()),
         };
         let (step, _) = start(&fake, &dev(), "bitwarden.com", "a@x.com", "pw", None).unwrap();
-        let Step::Done(mut session) = step else { panic!("expected sign-in") };
+        let Step::Done(mut session) = step else {
+            panic!("expected sign-in")
+        };
         assert_eq!(session.account.refresh_token, "RT");
         assert_eq!(session.account.user_id, "u-1");
         let (items, failed) = sync(&fake, &dev(), &mut session).unwrap();
@@ -824,17 +910,39 @@ mod tests {
                 org: false,
             }]
         );
-        assert!(fake.seen.borrow()[2].0.ends_with("/sync?excludeDomains=true"));
+        assert!(
+            fake.seen.borrow()[2]
+                .0
+                .ends_with("/sync?excludeDomains=true")
+        );
 
-        let made = create(&fake, &dev(), &mut session, "Mail", "https://mail.example", "", "pw2").unwrap();
+        let made = create(
+            &fake,
+            &dev(),
+            &mut session,
+            "Mail",
+            "https://mail.example",
+            "",
+            "pw2",
+        )
+        .unwrap();
         assert_eq!(made.id, "c9");
         let body: Value = serde_json::from_str(&fake.seen.borrow()[3].1).unwrap();
         assert_eq!(body["encryptedFor"], "u-1");
         assert!(body["login"]["username"].is_null());
-        let uri = crypto::decrypt_str(body["login"]["uris"][0]["uri"].as_str().unwrap(), &session.user).unwrap();
+        let uri = crypto::decrypt_str(
+            body["login"]["uris"][0]["uri"].as_str().unwrap(),
+            &session.user,
+        )
+        .unwrap();
         assert_eq!(uri, "https://mail.example");
 
-        assert!(unlock(&session.account, "wrong").err().unwrap().contains("Wrong master password"));
+        assert!(
+            unlock(&session.account, "wrong")
+                .err()
+                .unwrap()
+                .contains("Wrong master password")
+        );
         assert!(unlock(&session.account, "pw").is_ok());
     }
 }

@@ -545,7 +545,11 @@ impl App {
         if !url.starts_with("void://") {
             return false;
         }
-        let what = if url.starts_with("void://passwords") { "passwords" } else { "settings" };
+        let what = if url.starts_with("void://passwords") {
+            "passwords"
+        } else {
+            "settings"
+        };
         ui::open(self, what);
         true
     }

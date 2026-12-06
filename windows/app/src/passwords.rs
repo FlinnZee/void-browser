@@ -73,7 +73,8 @@ impl Passwords {
             .iter()
             .map(|b| format!("{b:02x}"))
             .collect();
-        let account = credentials::read_secret(ACCOUNT).and_then(|b| serde_json::from_slice(&b).ok());
+        let account =
+            credentials::read_secret(ACCOUNT).and_then(|b| serde_json::from_slice(&b).ok());
         Passwords {
             nonce,
             offers: Vec::new(),
@@ -104,7 +105,10 @@ impl Passwords {
 fn host_of(origin: &str) -> String {
     url::Url::parse(origin)
         .ok()
-        .and_then(|u| u.host_str().map(|h| h.trim_start_matches("www.").to_string()))
+        .and_then(|u| {
+            u.host_str()
+                .map(|h| h.trim_start_matches("www.").to_string())
+        })
         .unwrap_or_else(|| origin.to_string())
 }
 
@@ -126,7 +130,9 @@ fn send(app: &App, v: Value) {
 
 /// The offer bar for the active tab, for the UI state.
 pub fn offer_json(app: &App) -> Value {
-    let Some(tab) = app.active else { return Value::Null };
+    let Some(tab) = app.active else {
+        return Value::Null;
+    };
     match app.pw.offers.iter().find(|o| o.tab == tab && o.ready) {
         Some(o) => json!({
             "host": host_of(&o.origin),
@@ -242,7 +248,10 @@ pub fn on_ui(app: &mut App, v: Value) {
             let id = text(&v, "id");
             hello::verify(app, "Show a saved password", move |app, ok| {
                 if ok && let Some((_, mut password)) = secret_of(app, &id) {
-                    send(app, json!({ "t": "pw", "op": "secret", "id": id, "password": password }));
+                    send(
+                        app,
+                        json!({ "t": "pw", "op": "secret", "id": id, "password": password }),
+                    );
                     wipe(&mut password);
                 }
             });
@@ -261,7 +270,10 @@ pub fn on_ui(app: &mut App, v: Value) {
                     if clipboard::copy(app.hwnd, &password, true) {
                         ui::toast(
                             app,
-                            &format!("Password copied. It clears in {} seconds.", clipboard::CLEAR_SECONDS),
+                            &format!(
+                                "Password copied. It clears in {} seconds.",
+                                clipboard::CLEAR_SECONDS
+                            ),
                         );
                     }
                     wipe(&mut password);
@@ -270,7 +282,10 @@ pub fn on_ui(app: &mut App, v: Value) {
         }
         "save" => save_from_panel(app, &v),
         "delete" => {
-            if let Some((origin, username)) = text(&v, "id").strip_prefix("l:").and_then(|k| k.split_once('|')) {
+            if let Some((origin, username)) = text(&v, "id")
+                .strip_prefix("l:")
+                .and_then(|k| k.split_once('|'))
+            {
                 match credentials::remove(origin, username) {
                     Ok(()) => ui::toast(app, "Password deleted"),
                     Err(e) => ui::toast(app, &format!("Could not delete: {e}")),
@@ -297,7 +312,10 @@ pub fn on_ui(app: &mut App, v: Value) {
         "bw-code" => {
             let token = text(&v, "code");
             let code = match v["provider"].as_u64() {
-                Some(p) => Code::TwoFactor { provider: p as u32, token },
+                Some(p) => Code::TwoFactor {
+                    provider: p as u32,
+                    token,
+                },
                 None => Code::NewDevice(token),
             };
             verify_code(app, code);
@@ -342,7 +360,12 @@ fn save_from_panel(app: &mut App, v: &Value) {
         }
     }
     let note = text(v, "note");
-    let login = Login { origin, username, password, note };
+    let login = Login {
+        origin,
+        username,
+        password,
+        note,
+    };
     match credentials::save(&login) {
         Ok(()) => {
             if let Some((o, u)) = old
@@ -360,7 +383,10 @@ fn save_from_panel(app: &mut App, v: &Value) {
 fn import(app: &mut App) {
     let hwnd = app.hwnd;
     app::later(move || {
-        let filters = [("Passwords (CSV or Bitwarden JSON)", "*.csv;*.json"), ("All files", "*.*")];
+        let filters = [
+            ("Passwords (CSV or Bitwarden JSON)", "*.csv;*.json"),
+            ("All files", "*.*"),
+        ];
         if let Some(path) = dialog::open(hwnd, "Import passwords", &filters) {
             app::run(move |app| import_file(app, path));
         }
@@ -412,7 +438,13 @@ fn export(app: &mut App) {
         let hwnd = app.hwnd;
         app::later(move || {
             let filters = [("CSV file", "*.csv")];
-            if let Some(path) = dialog::save(hwnd, "Export passwords", "void-passwords.csv", "csv", &filters) {
+            if let Some(path) = dialog::save(
+                hwnd,
+                "Export passwords",
+                "void-passwords.csv",
+                "csv",
+                &filters,
+            ) {
                 app::run(move |app| export_file(app, &path));
             }
         });
@@ -427,7 +459,10 @@ fn export_file(app: &mut App, path: &std::path::Path) {
     match r {
         Ok(()) => ui::toast(
             app,
-            &format!("Exported {} passwords. Keep the file somewhere safe and delete it when done.", logins.len()),
+            &format!(
+                "Exported {} passwords. Keep the file somewhere safe and delete it when done.",
+                logins.len()
+            ),
         ),
         Err(e) => ui::toast(app, &format!("Export failed: {e}")),
     }
@@ -439,7 +474,9 @@ pub fn on_page(app: &mut App, tab: u32, source: &str, v: Value) {
     if v["k"].as_str() != Some(app.pw.nonce.as_str()) {
         return;
     }
-    let Some(origin) = vault::origin(source) else { return };
+    let Some(origin) = vault::origin(source) else {
+        return;
+    };
     match v["op"].as_str().unwrap_or_default() {
         "query" => answer(app, tab, &origin, source),
         "fill" => fill(app, tab, &origin, source, &text(&v, "key")),
@@ -467,30 +504,46 @@ fn tab_view(app: &App, tab: u32, origin: &str) -> Option<ICoreWebView2> {
 }
 
 fn answer(app: &App, tab: u32, origin: &str, page: &str) {
-    let Some(wv) = tab_view(app, tab, origin) else { return };
+    let Some(wv) = tab_view(app, tab, origin) else {
+        return;
+    };
     let mut items: Vec<Value> = credentials::list()
         .into_iter()
         .filter(|s| s.login.origin == origin)
         .map(|s| json!({ "key": format!("l:{}|{}", s.login.origin, s.login.username), "u": s.login.username, "s": "This PC" }))
         .collect();
     for it in &app.pw.items {
-        if !it.password.is_empty() && it.uris.iter().any(|(u, rule)| vault::bitwarden_matches(u, *rule, page)) {
-            let u = if it.username.is_empty() { &it.name } else { &it.username };
+        if !it.password.is_empty()
+            && it
+                .uris
+                .iter()
+                .any(|(u, rule)| vault::bitwarden_matches(u, *rule, page))
+        {
+            let u = if it.username.is_empty() {
+                &it.name
+            } else {
+                &it.username
+            };
             items.push(json!({ "key": format!("b:{}", it.id), "u": u, "s": "Bitwarden" }));
         }
     }
     let locked = app.pw.account.is_some() && app.pw.session.is_none();
-    web::post_json(&wv, &json!({ "t": "vault-list", "items": items, "locked": locked }).to_string());
+    web::post_json(
+        &wv,
+        &json!({ "t": "vault-list", "items": items, "locked": locked }).to_string(),
+    );
 }
 
 fn fill(app: &mut App, tab: u32, origin: &str, page: &str, key: &str) {
     let allowed = if let Some(k) = key.strip_prefix("l:") {
         k.split_once('|').is_some_and(|(o, _)| o == origin)
     } else if let Some(id) = key.strip_prefix("b:") {
-        app.pw
-            .items
-            .iter()
-            .any(|i| i.id == id && i.uris.iter().any(|(u, r)| vault::bitwarden_matches(u, *r, page)))
+        app.pw.items.iter().any(|i| {
+            i.id == id
+                && i.uris
+                    .iter()
+                    .any(|(u, r)| vault::bitwarden_matches(u, *r, page))
+        })
     } else {
         false
     };
@@ -505,10 +558,15 @@ fn fill(app: &mut App, tab: u32, origin: &str, page: &str, key: &str) {
         if !ok {
             return;
         }
-        let (Some(wv), Some((user, mut password))) = (tab_view(app, tab, &origin), secret_of(app, &key)) else {
+        let (Some(wv), Some((user, mut password))) =
+            (tab_view(app, tab, &origin), secret_of(app, &key))
+        else {
             return;
         };
-        web::post_json(&wv, &json!({ "t": "vault-fill", "u": user, "p": password }).to_string());
+        web::post_json(
+            &wv,
+            &json!({ "t": "vault-fill", "u": user, "p": password }).to_string(),
+        );
         wipe(&mut password);
     };
     if reprompt {
@@ -518,7 +576,14 @@ fn fill(app: &mut App, tab: u32, origin: &str, page: &str, key: &str) {
     }
 }
 
-fn submitted(app: &mut App, tab: u32, origin: String, username: String, mut password: String, gone: bool) {
+fn submitted(
+    app: &mut App,
+    tab: u32,
+    origin: String,
+    username: String,
+    mut password: String,
+    gone: bool,
+) {
     let private = app.tab(tab).is_none_or(|t| t.private);
     let s = &app.settings;
     if private || !s.offer_passwords || password.is_empty() || s.never_save.contains(&origin) {
@@ -539,13 +604,17 @@ fn submitted(app: &mut App, tab: u32, origin: String, username: String, mut pass
     let known = app.pw.items.iter().any(|i| {
         i.username == username
             && i.password == password
-            && i.uris.iter().any(|(u, _)| vault::origin(u).as_deref() == Some(&origin))
+            && i.uris
+                .iter()
+                .any(|(u, _)| vault::origin(u).as_deref() == Some(&origin))
     });
     if known {
         wipe(&mut password);
         return;
     }
-    app.pw.offers.retain(|o| o.tab != tab && o.at.elapsed().as_secs() < 600);
+    app.pw
+        .offers
+        .retain(|o| o.tab != tab && o.at.elapsed().as_secs() < 600);
     app.pw.offers.push(Offer {
         tab,
         origin,
@@ -588,7 +657,14 @@ pub fn offer_act(app: &mut App, act: &str) {
                     note: String::new(),
                 };
                 match credentials::save(&login) {
-                    Ok(()) => ui::toast(app, if offer.update { "Password updated" } else { "Password saved" }),
+                    Ok(()) => ui::toast(
+                        app,
+                        if offer.update {
+                            "Password updated"
+                        } else {
+                            "Password saved"
+                        },
+                    ),
                     Err(e) => ui::toast(app, &format!("Could not save: {e}")),
                 }
                 let Login { mut password, .. } = login;
@@ -598,7 +674,13 @@ pub fn offer_act(app: &mut App, act: &str) {
         "never" => {
             app.settings.never_save.push(offer.origin.clone());
             app.save_settings();
-            ui::toast(app, &format!("Void won't offer to save passwords on {}", host_of(&offer.origin)));
+            ui::toast(
+                app,
+                &format!(
+                    "Void won't offer to save passwords on {}",
+                    host_of(&offer.origin)
+                ),
+            );
         }
         _ => {}
     }
@@ -606,7 +688,9 @@ pub fn offer_act(app: &mut App, act: &str) {
 }
 
 fn save_to_bitwarden(app: &mut App, offer: &Offer) {
-    let Some(mut s) = app.pw.session.take() else { return };
+    let Some(mut s) = app.pw.session.take() else {
+        return;
+    };
     let dev = device(app);
     let (name, uri) = (host_of(&offer.origin), offer.origin.clone());
     let (user, pass) = (offer.username.clone(), offer.password.clone());
@@ -636,7 +720,9 @@ fn save_to_bitwarden(app: &mut App, offer: &Offer) {
 
 fn keep_account(app: &mut App, account: &Account) {
     let same = app.pw.account.as_ref().is_some_and(|a| {
-        a.refresh_token == account.refresh_token && a.remember == account.remember && a.user_id == account.user_id
+        a.refresh_token == account.refresh_token
+            && a.remember == account.remember
+            && a.user_id == account.user_id
     });
     if !same {
         if let Ok(bytes) = serde_json::to_vec(account)
@@ -711,7 +797,9 @@ fn on_step(app: &mut App, step: Step, pending: Box<Pending>) {
 }
 
 fn verify_code(app: &mut App, code: Code) {
-    let Some(mut pending) = app.pw.pending.take() else { return };
+    let Some(mut pending) = app.pw.pending.take() else {
+        return;
+    };
     let dev = device(app);
     app.pw.busy = Some("Checking the code");
     app.pw.error.clear();
@@ -736,7 +824,9 @@ fn verify_code(app: &mut App, code: Code) {
 }
 
 fn send_email(app: &mut App) {
-    let Some(pending) = app.pw.pending.take() else { return };
+    let Some(pending) = app.pw.pending.take() else {
+        return;
+    };
     let dev = device(app);
     app.pw.busy = Some("Sending the code");
     refresh(app);
@@ -762,7 +852,8 @@ fn opened(app: &mut App, session: Box<Session>) {
     keep_account(app, &session.account);
     if app.settings.bitwarden_hello {
         let mut key = session.user_key_bytes();
-        app.pw.has_key = credentials::write_secret(ACCOUNT_KEY, &session.account.email, &key).is_ok();
+        app.pw.has_key =
+            credentials::write_secret(ACCOUNT_KEY, &session.account.email, &key).is_ok();
         crypto::wipe(&mut key);
     }
     app.pw.error.clear();
@@ -774,7 +865,9 @@ fn unlock(app: &mut App, password: Option<String>) {
     if app.pw.busy.is_some() || app.pw.session.is_some() {
         return;
     }
-    let Some(account) = app.pw.account.clone() else { return };
+    let Some(account) = app.pw.account.clone() else {
+        return;
+    };
     match password {
         Some(password) => {
             app.pw.busy = Some("Unlocking");
@@ -823,7 +916,9 @@ fn sync(app: &mut App) {
     if app.pw.busy.is_some() {
         return;
     }
-    let Some(mut s) = app.pw.session.take() else { return };
+    let Some(mut s) = app.pw.session.take() else {
+        return;
+    };
     let dev = device(app);
     app.pw.busy = Some("Syncing");
     refresh(app);
@@ -891,17 +986,23 @@ pub fn smoke_roundtrip() -> bool {
         note: "note".into(),
     };
     let saved = credentials::save(&login).is_ok();
-    let found = credentials::list()
-        .into_iter()
-        .any(|s| s.login.origin == login.origin && s.login.password == login.password && s.login.note == "note");
+    let found = credentials::list().into_iter().any(|s| {
+        s.login.origin == login.origin
+            && s.login.password == login.password
+            && s.login.note == "note"
+    });
     let removed = credentials::remove(&login.origin, &login.username).is_ok();
-    let gone = !credentials::list().into_iter().any(|s| s.login.origin == login.origin);
+    let gone = !credentials::list()
+        .into_iter()
+        .any(|s| s.login.origin == login.origin);
     log!("vault smoke: saved {saved}, found {found}, removed {removed}, gone {gone}");
     saved && found && removed && gone
 }
 
 pub fn smoke_has(origin: &str) -> bool {
-    credentials::list().into_iter().any(|s| s.login.origin == origin)
+    credentials::list()
+        .into_iter()
+        .any(|s| s.login.origin == origin)
 }
 
 pub fn smoke_forget(origin: &str, username: &str) {

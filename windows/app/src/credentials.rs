@@ -111,7 +111,11 @@ pub fn list() -> Vec<Saved> {
 
 pub fn save(login: &Login) -> Result<(), String> {
     let name = target(&login.origin, &login.username);
-    write(&name, &login.username, &vault::pack_secret(&login.password, &login.note))
+    write(
+        &name,
+        &login.username,
+        &vault::pack_secret(&login.password, &login.note),
+    )
 }
 
 pub fn remove(origin: &str, username: &str) -> Result<(), String> {
@@ -128,7 +132,8 @@ pub fn read_secret(name: &str) -> Option<Vec<u8>> {
     let bytes = if c.CredentialBlob.is_null() {
         Vec::new()
     } else {
-        unsafe { std::slice::from_raw_parts(c.CredentialBlob, c.CredentialBlobSize as usize) }.to_vec()
+        unsafe { std::slice::from_raw_parts(c.CredentialBlob, c.CredentialBlobSize as usize) }
+            .to_vec()
     };
     unsafe { CredFree(p as *const _) };
     Some(bytes)
