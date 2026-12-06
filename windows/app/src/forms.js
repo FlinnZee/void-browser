@@ -11,6 +11,48 @@
   const read = (el) => desc.get.call(el) || '';
   const write = (el, v) => desc.set.call(el, v);
 
+  // Page scripts run after this one and can replace any built-in. Everything
+  // the picker and the messages to Void rely on is taken now, so a page
+  // cannot hook it later to read the key, reach the picker or fake a click.
+  const own = Object.getOwnPropertyDescriptor;
+  const bare = (f) => Function.prototype.call.bind(f);
+  const blank = Object.create.bind(Object, null);
+  const names = Object.keys;
+  const now = Date.now;
+  const on = bare(EventTarget.prototype.addEventListener);
+  const make = bare(Document.prototype.createElement);
+  const add = bare(Node.prototype.appendChild);
+  const empty = bare(Element.prototype.replaceChildren);
+  const attr = bare(Element.prototype.setAttribute);
+  const setText = bare(own(Node.prototype, 'textContent').set);
+  const parent = bare(own(Node.prototype, 'parentNode').get);
+  const docRoot = bare(own(Document.prototype, 'documentElement').get);
+  const all = bare(Document.prototype.querySelectorAll);
+  const count = bare(own(NodeList.prototype, 'length').get);
+  const nth = bare(NodeList.prototype.item);
+  const hit = bare(Document.prototype.elementFromPoint);
+  const evTarget = bare(own(Event.prototype, 'target').get);
+  const prevent = bare(Event.prototype.preventDefault);
+  const clientX = bare(own(MouseEvent.prototype, 'clientX').get);
+  const clientY = bare(own(MouseEvent.prototype, 'clientY').get);
+  const detail = bare(own(UIEvent.prototype, 'detail').get);
+  const styles = getComputedStyle.bind(window);
+  const css = bare(CSSStyleDeclaration.prototype.getPropertyValue);
+  const raise = bare(HTMLElement.prototype.showPopover);
+  const lower = bare(HTMLElement.prototype.hidePopover);
+  const CHOICE = Symbol('choice');
+
+  // Null prototype, so nothing a page adds to Object.prototype (a toJSON,
+  // say) sees the message while it is serialized.
+  function send(fields) {
+    const m = blank();
+    m.t = 'vault';
+    m.k = KEY;
+    const keys = names(fields);
+    for (let i = 0; i < keys.length; i++) m[keys[i]] = fields[keys[i]];
+    post(m);
+  }
+
   const isInput = (el) => el instanceof HTMLInputElement;
   const isPass = (el) => isInput(el) && el.type === 'password';
   const hint = /user|login|email|mail|account|identifier|phone/i;
@@ -44,14 +86,18 @@
   let target = null;
   let items = [];
   let locked = false;
-  let host = null;
-  let menu = null;
+  let open = false;
+  let shown = 0;
+  let layer = [];
 
-  function build() {
-    host = document.createElement('void-accounts');
-    host.setAttribute('style', 'all:initial;position:fixed;z-index:2147483647;display:none');
-    const root = host.attachShadow({ mode: 'closed' });
-    root.innerHTML = `<style>
+  // Built before the page runs. The picker sits in the top layer, above
+  // anything the page draws, in a closed shadow root the page cannot reach.
+  const host = make(document, 'void-accounts');
+  attr(host, 'popover', 'manual');
+  attr(host, 'style', 'all:initial;position:fixed;inset:auto;margin:0;z-index:2147483647;display:none');
+  const hostStyle = host.style;
+  const root = host.attachShadow({ mode: 'closed' });
+  root.innerHTML = `<style>
       .m{min-width:220px;max-width:360px;padding:5px;border-radius:10px;background:#10121a;color:#e6e9f2;
         font:13px/1.3 "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;
         box-shadow:0 0 0 1px #232838,0 14px 40px rgba(0,0,0,.5),0 0 24px rgba(0,224,255,.08);
@@ -68,50 +114,113 @@
       .x{color:#8b93a7}
       hr{border:0;height:1px;margin:4px 6px;background:#232838}
     </style><div class="m"></div>`;
-    menu = root.querySelector('.m');
-    menu.addEventListener('mousedown', (e) => e.preventDefault());
-    menu.addEventListener('click', (e) => {
-      if (!e.isTrusted) return;
-      const b = e.target.closest('button');
-      if (!b) return;
-      if (b.dataset.key) post({ t: 'vault', k: KEY, op: 'fill', key: b.dataset.key });
-      else if (b.dataset.op) post({ t: 'vault', k: KEY, op: b.dataset.op });
-      hide();
-    });
-    document.documentElement.appendChild(host);
+  const menu = root.querySelector('.m');
+  on(menu, 'mousedown', (e) => prevent(e));
+  on(menu, 'click', pick);
+
+  function topLayer() {
+    const out = [];
+    try {
+      const list = all(document, ':popover-open, :modal, :fullscreen');
+      for (let i = 0, n = count(list); i < n; i++) out[i] = nth(list, i);
+    } catch (err) {
+      // Older engines without these selectors have nothing to compare.
+    }
+    return out;
+  }
+
+  const plain = (v) => v === '' || v === 'none' || v === 'normal';
+
+  // A click counts only if the person could see what they clicked: the picker
+  // has been up for a moment, nothing has made it see-through, and nothing
+  // has been put in the top layer over it since it opened.
+  function seen(e) {
+    if (!e.isTrusted || !open || now() - shown < 400) return false;
+    const s = styles(host);
+    if (css(s, 'opacity') !== '1' || css(s, 'visibility') !== 'visible') return false;
+    if (!plain(css(s, 'filter')) || !plain(css(s, 'clip-path')) ||
+      !plain(css(s, 'mix-blend-mode')) || !plain(css(s, 'mask-image'))) return false;
+    const over = topLayer();
+    for (let i = 0; i < over.length; i++) {
+      let known = over[i] === host;
+      for (let j = 0; !known && j < layer.length; j++) known = over[i] === layer[j];
+      if (!known) return false;
+    }
+    // Enter or Space on a focused row has no pointer position.
+    if (detail(e) === 0) return true;
+    return hit(document, clientX(e), clientY(e)) === host;
+  }
+
+  function pick(e) {
+    if (!seen(e)) return;
+    let el = evTarget(e);
+    while (el && el !== menu && !el[CHOICE]) el = parent(el);
+    if (!el || el === menu) return;
+    const c = el[CHOICE];
+    hide();
+    send(c.key ? { op: 'fill', key: c.key } : { op: c.op });
+  }
+
+  function node(tag, cls, text) {
+    const el = make(document, tag);
+    if (cls) attr(el, 'class', cls);
+    if (text) setText(el, text);
+    return el;
+  }
+
+  function row(key, u, s) {
+    const b = node('button');
+    b[CHOICE] = { key };
+    add(b, node('span', 'k'));
+    add(b, node('span', 'u', u || '(no username)'));
+    add(b, node('span', 's', s));
+    return b;
+  }
+
+  function extra(op, label) {
+    const b = node('button', 'x', label);
+    b[CHOICE] = { op };
+    return b;
   }
 
   function show() {
     if (!target || (!items.length && !locked)) return hide();
-    if (!host || !host.isConnected) build();
-    const row = (key, u, s) => {
-      const b = document.createElement('button');
-      b.dataset.key = key;
-      b.innerHTML = '<span class="k"></span><span class="u"></span><span class="s"></span>';
-      b.children[1].textContent = u || '(no username)';
-      b.children[2].textContent = s;
-      return b;
-    };
-    const extra = (op, label) => {
-      const b = document.createElement('button');
-      b.dataset.op = op;
-      b.className = 'x';
-      b.textContent = label;
-      return b;
-    };
-    menu.replaceChildren(...items.map((i) => row(i.key, i.u, i.s)));
-    if (locked) menu.append(extra('unlock', 'Unlock Bitwarden'));
-    menu.append(document.createElement('hr'), extra('manage', 'Manage passwords'));
+    empty(menu);
+    for (let i = 0; i < items.length; i++) {
+      const it = items[i];
+      add(menu, row(`${it.key}`, `${it.u || ''}`, `${it.s || ''}`));
+    }
+    if (locked) add(menu, extra('unlock', 'Unlock Bitwarden'));
+    add(menu, node('hr'));
+    add(menu, extra('manage', 'Manage passwords'));
     const r = target.getBoundingClientRect();
     const below = r.bottom + 4 + 200 < innerHeight;
-    host.style.left = `${Math.max(4, Math.min(r.left, innerWidth - 364))}px`;
-    host.style.top = below ? `${r.bottom + 4}px` : '';
-    host.style.bottom = below ? '' : `${innerHeight - r.top + 4}px`;
-    host.style.display = 'block';
+    hostStyle.left = `${Math.max(4, Math.min(r.left, innerWidth - 364))}px`;
+    hostStyle.top = below ? `${r.bottom + 4}px` : '';
+    hostStyle.bottom = below ? '' : `${innerHeight - r.top + 4}px`;
+    if (!open || parent(host) !== docRoot(document)) {
+      add(docRoot(document), host);
+      hostStyle.display = 'block';
+      try {
+        raise(host);
+      } catch (err) {
+        // Already showing.
+      }
+      layer = topLayer();
+      shown = now();
+      open = true;
+    }
   }
 
   function hide() {
-    if (host) host.style.display = 'none';
+    if (!open) return;
+    open = false;
+    hostStyle.display = 'none';
+    try {
+      lower(host);
+    } catch (err) {
+      // Already hidden, or taken out of the page.
+    }
   }
 
   function put(el, v) {
@@ -133,7 +242,7 @@
   document.addEventListener('focusin', (e) => {
     if (!e.isTrusted || !loginField(e.target)) return;
     target = e.target;
-    post({ t: 'vault', k: KEY, op: 'query' });
+    send({ op: 'query' });
   }, true);
   document.addEventListener('mousedown', (e) => {
     if (e.isTrusted && e.target === target && document.activeElement === target) show();
@@ -177,13 +286,13 @@
     const p = read(pass);
     if (u + '\n' + p === sent) return;
     sent = u + '\n' + p;
-    post({ t: 'vault', k: KEY, op: 'submit', u, p });
+    send({ op: 'submit', u, p });
     // A sign-in that works usually takes the password field away.
     let n = 0;
     const timer = setInterval(() => {
       if (!pass.isConnected || !visible(pass)) {
         clearInterval(timer);
-        post({ t: 'vault', k: KEY, op: 'submit', u, p, gone: true });
+        send({ op: 'submit', u, p, gone: true });
       } else if (++n > 25) {
         clearInterval(timer);
       }
