@@ -1,5 +1,6 @@
 use std::cell::{Cell, RefCell};
 use std::collections::{HashSet, VecDeque};
+use std::sync::Mutex;
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
 use webview2_com::Microsoft::Web::WebView2::Win32::*;
@@ -19,19 +20,23 @@ use void_core::shield::{Level, Lite};
 
 use crate::log::log;
 use crate::page::{self, Life, Tab};
+use crate::passwords::Passwords;
 use crate::store::{self, SavedTab, Session, Settings};
-use crate::{info, install, instance, paths, ui, updater, web, window};
+use crate::{clipboard, info, install, instance, paths, ui, updater, web, window};
 
 pub const WM_FLUSH: u32 = WM_APP + 1;
 pub const WM_DRAIN: u32 = WM_APP + 2;
 pub const WM_UPDATE: u32 = WM_APP + 3;
 pub const WM_PRESSURE: u32 = WM_APP + 4;
+pub const WM_TASK: u32 = WM_APP + 5;
+pub const WM_LATER: u32 = WM_APP + 6;
 
 pub const TIMER_SESSION: usize = 1;
 pub const TIMER_LIFECYCLE: usize = 2;
 pub const TIMER_UPDATE: usize = 3;
 pub const TIMER_SMOKE: usize = 4;
 pub const TIMER_HISTORY: usize = 5;
+pub const TIMER_CLIPBOARD: usize = 7;
 
 /// Page-area margins in CSS pixels, reported by the UI view.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -86,10 +91,15 @@ pub struct Privacy {
 }
 
 type Job = Box<dyn FnOnce(&mut App)>;
+type Done = Box<dyn FnOnce(&mut App) + Send>;
+
+/// Results of background work, waiting for the UI thread.
+static DONE: Mutex<Vec<Done>> = Mutex::new(Vec::new());
 
 thread_local! {
     static APP: RefCell<Option<App>> = const { RefCell::new(None) };
     static QUEUE: RefCell<VecDeque<Job>> = RefCell::new(VecDeque::new());
+    static LATER: RefCell<VecDeque<Box<dyn FnOnce()>>> = RefCell::new(VecDeque::new());
     static MAIN: Cell<HWND> = Cell::new(HWND::default());
     static FLUSH_POSTED: Cell<bool> = const { Cell::new(false) };
     pub static PRIVACY: RefCell<Privacy> = RefCell::new(Privacy {
@@ -156,6 +166,43 @@ fn post(msg: u32) {
     let _ = unsafe { PostMessageW(Some(main_hwnd()), msg, WPARAM(0), LPARAM(0)) };
 }
 
+/// Runs `f` on the UI thread outside any app borrow, for work that pumps
+/// messages itself, such as a file dialog.
+pub fn later(f: impl FnOnce() + 'static) {
+    LATER.with(|q| q.borrow_mut().push_back(Box::new(f)));
+    post(WM_LATER);
+}
+
+pub fn run_later() {
+    while let Some(f) = LATER.with(|q| q.borrow_mut().pop_front()) {
+        f();
+    }
+}
+
+/// Runs `work` on its own thread and hands the result to `then` back on the
+/// UI thread.
+pub fn spawn<R: Send + 'static>(
+    work: impl FnOnce() -> R + Send + 'static,
+    then: impl FnOnce(&mut App, R) + Send + 'static,
+) {
+    let hwnd = main_hwnd().0 as isize;
+    std::thread::spawn(move || {
+        let r = work();
+        let done: Done = Box::new(move |app: &mut App| then(app, r));
+        DONE.lock().unwrap_or_else(|e| e.into_inner()).push(done);
+        unsafe {
+            let _ = PostMessageW(Some(HWND(hwnd as _)), WM_TASK, WPARAM(0), LPARAM(0));
+        }
+    });
+}
+
+pub fn finish_tasks() {
+    let done = std::mem::take(&mut *DONE.lock().unwrap_or_else(|e| e.into_inner()));
+    for f in done {
+        run(f);
+    }
+}
+
 /// Marks UI state as stale. One flush per message-loop turn, however many
 /// changes happen in it.
 pub fn touch() {
@@ -195,6 +242,7 @@ pub enum Cmd {
     Pip,
     DevTools,
     Downloads,
+    Passwords,
 }
 
 /// Default key map (section 7 of the docs). Decided synchronously in the
@@ -238,6 +286,7 @@ pub fn keymap(vk: u32, key_down: bool) -> Option<Cmd> {
             _ if letter(b'S') => ToggleLayout,
             _ if letter(b'P') => Pip,
             _ if letter(b'I') => DevTools,
+            _ if letter(b'L') => Passwords,
             VK_TAB => Prev,
             _ => return None,
         },
@@ -262,6 +311,8 @@ pub struct Smoke {
     pub out: std::path::PathBuf,
     pub step: u32,
     pub started: Instant,
+    /// Exit code for a failed check, 0 while all pass.
+    pub code: i32,
 }
 
 pub struct App {
@@ -285,6 +336,7 @@ pub struct App {
     pub smoke: Option<Smoke>,
     pub engine_version: String,
     pub minimized: bool,
+    pub pw: Passwords,
 }
 
 impl App {
@@ -448,6 +500,7 @@ impl App {
             return;
         };
         let tab = self.tabs.remove(i);
+        self.pw.forget_tab(id);
         if !tab.private && !tab.url.is_empty() {
             self.closed.push(tab.saved());
             if self.closed.len() > 25 {
@@ -492,7 +545,8 @@ impl App {
         if !url.starts_with("void://") {
             return false;
         }
-        ui::open(self, "settings");
+        let what = if url.starts_with("void://passwords") { "passwords" } else { "settings" };
+        ui::open(self, what);
         true
     }
 
@@ -509,6 +563,7 @@ impl App {
             Cmd::Palette => ui::open(self, "tabs"),
             Cmd::History => ui::open(self, "history"),
             Cmd::Settings => ui::open(self, "settings"),
+            Cmd::Passwords => ui::open(self, "passwords"),
             Cmd::Close => {
                 if let Some(id) = self.active {
                     self.close(id);
@@ -640,6 +695,7 @@ impl App {
             TIMER_LIFECYCLE => page::lifecycle(self, false),
             TIMER_UPDATE => updater::tick(self),
             TIMER_SMOKE => ui::smoke_step(self),
+            TIMER_CLIPBOARD => clipboard::expire(self.hwnd),
             _ => {}
         }
     }
@@ -789,9 +845,11 @@ pub fn main() -> i32 {
             out,
             step: 0,
             started: Instant::now(),
+            code: 0,
         }),
         engine_version,
         minimized: false,
+        pw: Passwords::new(),
     };
     app.privacy_sync();
 

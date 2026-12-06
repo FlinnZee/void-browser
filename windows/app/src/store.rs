@@ -29,6 +29,14 @@ pub struct Settings {
     pub last_update_check: u64,
     pub install_asked: bool,
     pub window: Option<WindowPlace>,
+    pub offer_passwords: bool,
+    /// "pc" | "bitwarden"
+    pub save_to: String,
+    /// Origins where Void never offers to save.
+    pub never_save: Vec<String>,
+    pub bitwarden_hello: bool,
+    /// Random id Bitwarden knows this install by. Not a secret.
+    pub device_id: String,
 }
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize)]
@@ -61,6 +69,11 @@ impl Default for Settings {
             last_update_check: 0,
             install_asked: false,
             window: None,
+            offer_passwords: true,
+            save_to: "pc".into(),
+            never_save: Vec::new(),
+            bitwarden_hello: true,
+            device_id: String::new(),
         }
     }
 }

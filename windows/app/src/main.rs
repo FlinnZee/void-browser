@@ -5,6 +5,14 @@ mod info;
 #[cfg(windows)]
 mod app;
 #[cfg(windows)]
+mod clipboard;
+#[cfg(windows)]
+mod credentials;
+#[cfg(windows)]
+mod dialog;
+#[cfg(windows)]
+mod hello;
+#[cfg(windows)]
 mod install;
 #[cfg(windows)]
 mod instance;
@@ -14,6 +22,8 @@ mod log;
 mod net;
 #[cfg(windows)]
 mod page;
+#[cfg(windows)]
+mod passwords;
 #[cfg(windows)]
 mod paths;
 #[cfg(windows)]

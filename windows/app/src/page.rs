@@ -22,7 +22,7 @@ use void_core::{address, domain};
 use crate::app::{self, App, PRIVACY};
 use crate::log::log;
 use crate::store::SavedTab;
-use crate::{paths, scheme, ui, web, window};
+use crate::{passwords, paths, scheme, ui, web, window};
 
 pub const TIMER_REARM: usize = 6;
 
@@ -191,13 +191,13 @@ fn attach(app: &mut App, id: u32, res: Result<ICoreWebView2Controller>) {
             return;
         }
     };
-    let private = tab.private;
     let net = tab.net.clone();
-    if let Err(e) = configure(&env, &ctl, &wv, id, private, net) {
+    if let Err(e) = configure(&env, &ctl, &wv, id, net) {
         log!("configure tab {id} failed: {e}");
     }
     let gpc = app.settings.gpc;
     web::add_script(&wv, &page_script(gpc));
+    web::add_script(&wv, &app.pw.script());
     web::color_scheme(&wv, &app.settings.theme);
 
     let tab = app.tab_mut(id).expect("tab exists");
@@ -437,7 +437,6 @@ fn configure(
     ctl: &ICoreWebView2Controller,
     wv: &ICoreWebView2,
     id: u32,
-    private: bool,
     net: Rc<RefCell<Net>>,
 ) -> Result<()> {
     unsafe {
@@ -445,8 +444,10 @@ fn configure(
         s.SetAreDevToolsEnabled(true)?;
         s.SetIsStatusBarEnabled(true)?;
         s.SetIsZoomControlEnabled(true)?;
+        // Void keeps passwords itself; the engine's own store stays off.
         if let Ok(s4) = s.cast::<ICoreWebView2Settings4>() {
-            s4.SetIsPasswordAutosaveEnabled(!private)?;
+            s4.SetIsPasswordAutosaveEnabled(false)?;
+            s4.SetIsGeneralAutofillEnabled(false)?;
         }
 
         let mut token = 0i64;
@@ -598,6 +599,9 @@ fn configure(
                         app.history().visit(&url, &title, app::now());
                         app.history_dirty = true;
                     }
+                    if ok {
+                        passwords::navigated(app, id);
+                    }
                     if app.smoke.is_some() && app.active == Some(id) {
                         ui::smoke_loaded(app);
                     }
@@ -736,6 +740,11 @@ fn configure(
                 let Ok(v) = serde_json::from_str::<serde_json::Value>(&json) else {
                     return Ok(());
                 };
+                if v["t"] == "vault" {
+                    let source = web::take(|p| args.Source(p));
+                    app::run(move |app| passwords::on_page(app, id, &source, v));
+                    return Ok(());
+                }
                 if v["t"] == "scroll" {
                     let r = v["r"].as_f64().unwrap_or(0.0).clamp(0.0, 1.0) as f32;
                     app::run(move |app| {

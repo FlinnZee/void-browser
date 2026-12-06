@@ -14,7 +14,7 @@ use void_core::shield;
 
 use crate::app::{self, App, Cmd, Insets, TIMER_SMOKE};
 use crate::log::log;
-use crate::{info, install, page, scheme, updater, web, window};
+use crate::{info, install, page, passwords, scheme, updater, web, window};
 
 pub struct View {
     pub ctl: ICoreWebView2Controller,
@@ -110,6 +110,10 @@ fn configure(
         }
         if let Ok(s5) = s.cast::<ICoreWebView2Settings5>() {
             s5.SetIsPinchZoomEnabled(false)?;
+        }
+        if let Ok(s4) = s.cast::<ICoreWebView2Settings4>() {
+            s4.SetIsPasswordAutosaveEnabled(false)?;
+            s4.SetIsGeneralAutofillEnabled(false)?;
         }
         if let Ok(s6) = s.cast::<ICoreWebView2Settings6>() {
             s6.SetIsSwipeNavigationEnabled(false)?;
@@ -274,7 +278,12 @@ pub fn state(app: &App) -> Value {
             "sleepMinutes": s.sleep_minutes,
             "progressFill": s.progress_fill,
             "updates": s.updates,
+            "offerPasswords": s.offer_passwords,
+            "saveTo": s.save_to,
+            "neverSave": s.never_save,
+            "bitwardenHello": s.bitwarden_hello,
         },
+        "offer": passwords::offer_json(app),
         "app": {
             "name": info::APP_NAME,
             "version": info::VERSION,
@@ -429,6 +438,19 @@ fn set(app: &mut App, key: &str, v: &Value) {
             let host = v.as_str().unwrap_or_default().to_string();
             s.paused.retain(|h| *h != host);
         }
+        "offerPasswords" => s.offer_passwords = v.as_bool().unwrap_or(true),
+        "saveTo" => s.save_to = if v == "bitwarden" { "bitwarden" } else { "pc" }.into(),
+        "unnever" => {
+            let origin = v.as_str().unwrap_or_default().to_string();
+            s.never_save.retain(|o| *o != origin);
+        }
+        "bitwardenHello" => {
+            s.bitwarden_hello = v.as_bool().unwrap_or(true);
+            app.save_settings();
+            passwords::hello_changed(app);
+            passwords::refresh(app);
+            return;
+        }
         _ => {
             log!("unknown setting {key}");
             return;
@@ -552,6 +574,7 @@ fn on_message(app: &mut App, v: Value) {
                 "duplicate" => Cmd::Duplicate,
                 "pip" => Cmd::Pip,
                 "downloads" => Cmd::Downloads,
+                "passwords" => Cmd::Passwords,
                 other => {
                     log!("unknown command {other}");
                     return;
@@ -644,6 +667,7 @@ fn on_message(app: &mut App, v: Value) {
                 open(app, "menu");
             }
         }
+        "pw" => passwords::on_ui(app, v),
         "smoke" => smoke_step(app),
         other => log!("unknown ui message {other}"),
     }
@@ -717,10 +741,53 @@ pub fn smoke_step(app: &mut App) {
             app.command(Cmd::ToggleLayout);
             next(800);
         }
+        7 => {
+            if !passwords::smoke_roundtrip() {
+                fail(app, 4);
+            }
+            // A sign-in on a real page: the form script reports it and the
+            // save offer appears once the next page loads.
+            let form = "document.body.insertAdjacentHTML('beforeend','<form id=vf action=/ method=get><input type=email value=smoke@void.test><input type=password value=\"s3cret smoke\"><button>Sign in</button></form>');document.getElementById('vf').requestSubmit()";
+            let params = json!({ "expression": form }).to_string();
+            page::with_wv(app, |wv| {
+                web::cdp(wv, "Runtime.evaluate", &params);
+                Ok(())
+            });
+            next(3000);
+        }
+        8 => {
+            shot("save-offer.bmp");
+            if passwords::offer_json(app).is_null() {
+                log!("smoke: no save offer");
+                fail(app, 5);
+            }
+            passwords::offer_act(app, "save");
+            if !passwords::smoke_has("https://example.com") {
+                log!("smoke: offer did not save");
+                fail(app, 6);
+            }
+            app.command(Cmd::Passwords);
+            next(1500);
+        }
+        9 => {
+            shot("passwords.bmp");
+            passwords::smoke_forget("https://example.com", "smoke@void.test");
+            send(app, json!({ "t": "smoke", "close": true }));
+            next(800);
+        }
         _ => {
             let healthy = app.tabs.iter().any(|t| t.wv.is_some());
-            log!("smoke done, healthy: {healthy}");
-            unsafe { PostQuitMessage(if healthy { 0 } else { 3 }) };
+            let code = app.smoke.as_ref().map_or(0, |s| s.code);
+            log!("smoke done, healthy: {healthy}, code {code}");
+            unsafe { PostQuitMessage(if !healthy { 3 } else { code }) };
         }
+    }
+}
+
+fn fail(app: &mut App, code: i32) {
+    if let Some(s) = app.smoke.as_mut()
+        && s.code == 0
+    {
+        s.code = code;
     }
 }

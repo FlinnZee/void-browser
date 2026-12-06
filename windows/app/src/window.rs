@@ -469,6 +469,14 @@ extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM)
                 app::run(crate::updater::on_result);
                 LRESULT(0)
             }
+            app::WM_TASK => {
+                app::finish_tasks();
+                LRESULT(0)
+            }
+            app::WM_LATER => {
+                app::run_later();
+                LRESULT(0)
+            }
             app::WM_PRESSURE => {
                 app::run(page::on_pressure);
                 LRESULT(0)
