@@ -2,12 +2,25 @@
 
 ## What Void sends
 
-Void itself makes one kind of request: the daily update check to
+Void itself makes one kind of request on its own: the daily update check to
 `github.com/FlinnZee/void-browser/releases`. It sends a `Void/<version>`
 user agent and nothing else. Turn it off in Settings > Updates.
 
-There is no telemetry, crash reporting, account or sync. Typing in the address
-field sends nothing until you press Enter; there are no search suggestions.
+There is no telemetry, crash reporting, Void account or sync. Typing in the
+address field sends nothing until you press Enter; there are no search
+suggestions.
+
+## Bitwarden
+
+Only if you connect a Bitwarden account, Void talks to the server you chose
+(bitwarden.com, bitwarden.eu or your own) to sign in, sync and add items. It
+sends your email, a hash derived from your master password (never the password
+itself), a two-step login code when asked, a device name (`Void`) with a
+random device id, and the items you choose to add, encrypted on your PC first.
+Void syncs after you unlock, when you open the passwords panel and the last
+sync is more than five minutes old, and when you press Sync. A login goes to
+Bitwarden only when Settings > Passwords > Save new passwords to is set to
+Bitwarden. Logins saved on this PC are never sent anywhere.
 
 ## The engine
 
@@ -29,7 +42,24 @@ settings. Void does not change those settings and cannot see that data.
 
 History, the open session, settings and favicons are stored under
 `%APPDATA%\Void` and `%LOCALAPPDATA%\Void`. Settings > System clears history.
-`void.exe --uninstall` asks whether to delete this data too.
+`void.exe --uninstall` asks whether to delete this data too, and then
+separately whether to delete your saved passwords.
+
+Saved passwords are generic credentials in Windows Credential Manager named
+`Void:<site>|<username>`, encrypted by Windows for your account. They also
+show up in Control Panel > Credential Manager > Windows Credentials, where you
+can remove them. Sites you told Void never to save for are listed in
+settings.json.
+
+A connected Bitwarden account keeps its sign-in tokens and encrypted keys in
+Credential Manager as `Void:bitwarden`. With Windows Hello unlock on, the
+vault key is kept as `Void:bitwarden-key` so Hello can open the vault without
+the master password. The decrypted vault is only ever in memory and is
+dropped when you lock, sign out or close Void.
+
+An export is a plain CSV file that anyone who can read the file can use. Void
+asks for Windows Hello and says so before writing it. Imports are read once
+and not kept.
 
 ## Limits
 
