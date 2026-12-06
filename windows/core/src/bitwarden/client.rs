@@ -16,6 +16,7 @@ pub struct Request {
     pub method: &'static str,
     pub url: String,
     pub headers: Vec<(&'static str, String)>,
+    /// Content type and bytes. The transport sends the type as Content-Type.
     pub body: Option<(&'static str, Vec<u8>)>,
 }
 
@@ -209,8 +210,7 @@ fn now() -> u64 {
 fn prelogin(t: &dyn Transport, dev: &Device, identity: &str, email: &str) -> Result<(Kdf, String), String> {
     let body = serde_json::to_vec(&json!({ "email": email })).unwrap_or_default();
     let send = |path: &str| {
-        let mut h = headers(dev);
-        h.push(("Content-Type", "application/json".into()));
+        let h = headers(dev);
         t.send(Request {
             method: "POST",
             url: format!("{identity}{path}"),
@@ -471,8 +471,7 @@ pub fn send_email_code(t: &dyn Transport, dev: &Device, p: &Pending) -> Result<(
         "deviceIdentifier": dev.id,
         "ssoEmail2FaSessionToken": p.sso_email_token,
     });
-    let mut h = headers(dev);
-    h.push(("Content-Type", "application/json".into()));
+    let h = headers(dev);
     let res = t.send(Request {
         method: "POST",
         url: format!("{api}/two-factor/send-email-login"),
@@ -533,9 +532,6 @@ fn api_call(
     let mut h = headers(dev);
     h.push(("Authorization", format!("Bearer {token}")));
     let body = body.map(|b| ("application/json", serde_json::to_vec(&b).unwrap_or_default()));
-    if body.is_some() {
-        h.push(("Content-Type", "application/json".into()));
-    }
     let res = t.send(Request {
         method,
         url: format!("{api}{path}"),
