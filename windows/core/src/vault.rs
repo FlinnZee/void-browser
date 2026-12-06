@@ -231,6 +231,32 @@ pub fn bitwarden_matches(uri: &str, rule: Option<u64>, page: &str) -> bool {
     }
 }
 
+/// Credential Manager's limit for the secret part of one credential.
+pub const MAX_SECRET: usize = 5 * 512;
+
+/// What goes in the encrypted part of a saved login: the password, then a
+/// NUL and the note when there is one. The note is cut to fit.
+pub fn pack_secret(password: &str, note: &str) -> Vec<u8> {
+    let mut b = password.as_bytes().to_vec();
+    if !note.is_empty() {
+        b.push(0);
+        let room = MAX_SECRET.saturating_sub(b.len());
+        let mut cut = note.len().min(room);
+        while !note.is_char_boundary(cut) {
+            cut -= 1;
+        }
+        b.extend_from_slice(&note.as_bytes()[..cut]);
+    }
+    b
+}
+
+pub fn unpack_secret(b: &[u8]) -> (String, String) {
+    let mut parts = b.splitn(2, |c| *c == 0);
+    let password = String::from_utf8_lossy(parts.next().unwrap_or_default()).into_owned();
+    let note = String::from_utf8_lossy(parts.next().unwrap_or_default()).into_owned();
+    (password, note)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -376,5 +402,16 @@ mod tests {
         for (uri, rule, want) in cases {
             assert_eq!(bitwarden_matches(uri, rule, page), want, "{uri} {rule:?}");
         }
+    }
+
+    #[test]
+    fn secrets_pack() {
+        assert_eq!(unpack_secret(&pack_secret("pw", "")), ("pw".into(), "".into()));
+        assert_eq!(unpack_secret(&pack_secret("p w", "line\nnote")), ("p w".into(), "line\nnote".into()));
+        let long = "é".repeat(2000);
+        let b = pack_secret("pw", &long);
+        assert!(b.len() <= MAX_SECRET);
+        let (_, note) = unpack_secret(&b);
+        assert!(note.chars().all(|c| c == 'é'));
     }
 }
