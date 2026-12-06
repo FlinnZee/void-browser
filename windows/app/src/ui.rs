@@ -409,7 +409,7 @@ fn id_of(v: &Value) -> Option<u32> {
 fn set(app: &mut App, key: &str, v: &Value) {
     let s = &mut app.settings;
     match key {
-        "engine" => s.engine = v.as_str().unwrap_or("duckduckgo").into(),
+        "engine" => s.engine = v.as_str().unwrap_or("google").into(),
         "theme" => {
             s.theme = v.as_str().unwrap_or("dark").into();
             let theme = s.theme.clone();

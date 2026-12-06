@@ -44,7 +44,7 @@ impl Default for Settings {
     fn default() -> Self {
         Settings {
             schema: 1,
-            engine: "duckduckgo".into(),
+            engine: "google".into(),
             layout: "vertical".into(),
             folded: false,
             theme: "dark".into(),

@@ -3,19 +3,19 @@ use url::Url;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum Engine {
     #[default]
+    Google,
     DuckDuckGo,
     Brave,
     Startpage,
-    Google,
     Bing,
 }
 
 impl Engine {
     pub const ALL: [Engine; 5] = [
+        Engine::Google,
         Engine::DuckDuckGo,
         Engine::Brave,
         Engine::Startpage,
-        Engine::Google,
         Engine::Bing,
     ];
 
@@ -339,7 +339,7 @@ mod tests {
             "https://search.brave.com/search?q=a+b%26c"
         );
         assert_eq!(Engine::from_id("google"), Engine::Google);
-        assert_eq!(Engine::from_id("nope"), Engine::DuckDuckGo);
+        assert_eq!(Engine::from_id("nope"), Engine::Google);
     }
 
     #[test]
