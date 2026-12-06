@@ -2,7 +2,7 @@ use minisign_verify::{PublicKey, Signature};
 use serde::Deserialize;
 
 /// Release signing key. The matching secret lives only in the CI secret store.
-pub const PUBLIC_KEY: &str = "RWTl/vzt7MW58y3gX5AqbPFf5/BEsTUyQzeAX6bJOuq5yE8UGPkWYmOA";
+pub const PUBLIC_KEY: &str = "RWQEk6x+uyPVAiKhSPi5Czxci7WQZecAgqwfa+a63wDIs5j3sEFxCar+";
 
 pub const MANIFEST_URL: &str =
     "https://github.com/FlinnZee/void-browser/releases/latest/download/latest.json";
