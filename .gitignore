@@ -1,0 +1,4 @@
+/windows/target/
+/site/_site/
+*.bmp
+__pycache__/
