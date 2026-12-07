@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.0 (2026-12-07)
 
 - Google is the default search engine for new installs. Existing settings are kept.
 - Passwords: Void offers to save a login after a successful sign-in and fills it from an account picker on the login field. Logins are stored in Windows Credential Manager, and showing, copying or exporting one asks for Windows Hello.
