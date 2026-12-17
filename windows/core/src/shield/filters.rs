@@ -365,7 +365,16 @@ pub fn expires_hours(text: &str) -> Option<u64> {
         let mut it = v.split_whitespace();
         let n: u64 = it.next()?.parse().ok()?;
         let unit = it.next().unwrap_or("days");
-        let h = if unit.starts_with("hour") { n } else { n * 24 };
+        let unit = unit.to_ascii_lowercase();
+        let h = if unit.starts_with("min") {
+            n.div_ceil(60)
+        } else if unit.starts_with('h') {
+            n
+        } else if unit.starts_with('d') {
+            n * 24
+        } else {
+            return None;
+        };
         return Some(h.clamp(1, 14 * 24));
     }
     None
@@ -441,6 +450,11 @@ mod tests {
         assert_eq!(expires_hours("! Title: q\n! Expires: 8 hours\n"), Some(8));
         assert_eq!(expires_hours("! Title: q\n||a^\n! Expires: 1 days\n"), None);
         assert_eq!(expires_hours("! Expires: 900 days\n"), Some(336));
+        assert_eq!(expires_hours("! Expires: 30 minutes\n"), Some(1));
+        assert_eq!(expires_hours("! Expires: 90 min\n"), Some(2));
+        assert_eq!(expires_hours("! Expires: 6 hrs\n"), Some(6));
+        assert_eq!(expires_hours("! Expires: 3 weeks\n"), None);
+        assert_eq!(expires_hours("! Expires: 2\n"), Some(48));
     }
 
     #[test]

@@ -249,12 +249,16 @@ fn fetch_resources() -> Result<bool, String> {
     if !standard::signed(update::PUBLIC_KEY, &body, &sig) {
         return Err("bad signature".into());
     }
-    if std::fs::read(dir().join("resources.json")).ok().as_deref() == Some(&body[..]) {
-        return Ok(false);
+    let same = std::fs::read(dir().join("resources.json")).ok().as_deref() == Some(&body[..]);
+    // The body goes first and the signature last, and the signature is
+    // rewritten even for an unchanged body, so a damaged or missing
+    // signature file heals on the next download. A failure in between
+    // leaves an unverifiable pair, which is ignored until then.
+    if !same {
+        write_file(&dir().join("resources.json"), &body)?;
     }
     write_file(&dir().join("resources.json.minisig"), sig.as_bytes())?;
-    write_file(&dir().join("resources.json"), &body)?;
-    Ok(true)
+    Ok(!same)
 }
 
 fn install(s: Standard) {

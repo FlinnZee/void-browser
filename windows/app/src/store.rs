@@ -9,6 +9,8 @@ use crate::paths;
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Settings {
+    /// A file without the key predates schema 2, so it must migrate.
+    #[serde(default = "schema_1")]
     pub schema: u32,
     pub engine: String,
     /// "vertical" | "horizontal"
@@ -40,6 +42,10 @@ pub struct Settings {
 }
 
 const SCHEMA: u32 = 2;
+
+fn schema_1() -> u32 {
+    1
+}
 
 /// Brings settings from older versions up to date.
 pub fn migrate(s: &mut Settings) {

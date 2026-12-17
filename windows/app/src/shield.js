@@ -188,10 +188,33 @@
     }
     return nodes || [];
   };
+  // Splits `a: b; c: url("x;y")` on the semicolons outside quotes and
+  // parentheses.
+  const splitDecls = (s) => {
+    const out = [];
+    let depth = 0;
+    let quote = '';
+    let start = 0;
+    for (let i = 0; i < s.length; i++) {
+      const c = s[i];
+      if (quote) {
+        if (c === '\\') i++;
+        else if (c === quote) quote = '';
+      } else if (c === '"' || c === "'") quote = c;
+      else if (c === '(') depth++;
+      else if (c === ')') depth = Math.max(0, depth - 1);
+      else if (c === ';' && depth === 0) {
+        out.push(s.slice(start, i));
+        start = i + 1;
+      }
+    }
+    out.push(s.slice(start));
+    return out;
+  };
   const styled = (n, decls) => {
     const st = styleOf(n);
     if (!st) return;
-    for (const d of decls.split(';')) {
+    for (const d of splitDecls(decls)) {
       const i = d.indexOf(':');
       if (i > 0) setProp(st, d.slice(0, i).trim(), d.slice(i + 1).replace(/!important/g, '').trim(), 'important');
     }

@@ -880,9 +880,13 @@ fn filter(
     let (verdict, gpc) = PRIVACY.with(|p| {
         let p = p.borrow();
         let on = p.level != Level::Off && !shield::paused(&top, &p.paused);
-        // The top-level document is never blocked; its host is `top` already.
-        let main_doc =
-            ctx == COREWEBVIEW2_WEB_RESOURCE_CONTEXT_DOCUMENT && domain::same_site(&host, &top);
+        // The top-level document is never blocked. NavigationStarting runs
+        // for it and for each of its redirects before the request, so it is
+        // the document whose URL is `page`. Same-site frames still get
+        // checked by Standard; Lite never blocks first-party anyway.
+        let main_doc = ctx == COREWEBVIEW2_WEB_RESOURCE_CONTEXT_DOCUMENT
+            && (without_fragment(&uri) == without_fragment(&page)
+                || p.standard.is_none() && domain::same_site(&host, &top));
         let verdict = if !on || main_doc {
             Verdict::Allow
         } else {
@@ -921,6 +925,10 @@ fn filter(
         }
     }
     Ok(())
+}
+
+fn without_fragment(url: &str) -> &str {
+    url.split('#').next().unwrap_or(url)
 }
 
 /// The engine's name for a WebView2 resource context. Documents reaching
