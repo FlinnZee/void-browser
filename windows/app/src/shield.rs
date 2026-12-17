@@ -303,12 +303,16 @@ pub fn update(app: &mut App) {
     }
     app::spawn(
         move || refresh(now),
-        |_, s| {
+        |app, s| {
             if let Some(s) = s {
                 install(s);
                 log!("shield: new engine in use");
             }
             BUSY.store(false, Ordering::SeqCst);
+            // A start that found this refresh running skipped its load.
+            if PRIVACY.with(|p| p.borrow().standard.is_none()) {
+                start(app);
+            }
         },
     );
 }

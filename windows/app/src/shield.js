@@ -321,9 +321,12 @@
     if (doc.documentElement) queue.push(doc.documentElement);
     pass();
     new MO((records) => {
-      for (const r of records) for (const n of r.addedNodes) queue.push(n);
+      for (const r of records) {
+        if (r.type === 'attributes') queue.push(r.target);
+        else for (const n of r.addedNodes) queue.push(n);
+      }
       schedule();
-    }).observe(doc, { childList: true, subtree: true });
+    }).observe(doc, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'id'] });
   };
   if (doc.readyState === 'loading') {
     doc.addEventListener('DOMContentLoaded', start, { once: true });

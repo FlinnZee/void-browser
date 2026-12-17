@@ -132,7 +132,8 @@ for (const { fn, details, file } of registered) {
   if (!helper && !fnName.test(src)) fail(`${name}: not a plain named function`);
   if (!helper && !name.endsWith('.js')) fail(`${name}: unexpected scriptlet name`);
   if (!claim(name)) fail(`${name}: registered twice`);
-  const aliases = [].concat(details.aliases ?? []).filter((a) => claim(a));
+  const aliases = [].concat(details.aliases ?? []);
+  for (const a of aliases) if (!claim(a)) fail(`${name}: alias ${a} already used`);
   const dependencies = (details.dependencies ?? []).map((d) =>
     typeof d === 'string' ? d : nameOfFn.get(d.ident) ?? fail(`${name}: unknown dependency ${d.ident}`),
   );

@@ -34,10 +34,11 @@ env:
 jobs:
   bundle:
     runs-on: ubuntu-latest
-    env:
-      GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          # The token is only for the publish step.
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -70,6 +71,8 @@ jobs:
           rm pub.txt
           (cd dist && sha256sum resources.json > SHA256SUMS)
       - name: publish
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           notes="Data for Void's Shield: uBlock Origin $UBO_TAG scriptlets and redirect resources (GPL-3.0). Void downloads this itself; there is nothing to install. See SOURCE.txt."
           if ! gh release view shield-data > /dev/null 2>&1; then

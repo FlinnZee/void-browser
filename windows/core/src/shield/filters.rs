@@ -194,7 +194,10 @@ pub fn preprocess(list: &str) -> Processed {
     let mut active = true;
     for line in list.lines() {
         let t = line.trim_end_matches('\r');
-        if let Some(rest) = t.strip_prefix("!#if ") {
+        if let Some(rest) = t
+            .strip_prefix("!#if")
+            .filter(|r| r.starts_with([' ', '\t']))
+        {
             let cond = eval(rest.trim());
             stack.push((active, cond));
             active = active && cond;
@@ -283,7 +286,10 @@ pub fn assemble(
             let Some(sub_url) = include_url(url, name) else {
                 continue;
             };
+            // Sublists may carry their own `!#if` blocks, and are checked
+            // after them; their own includes are not followed.
             match fetch(&sub_url).and_then(|t| {
+                let t = preprocess(&t).text;
                 check_include(&t).map_err(|e| format!("{e:?}"))?;
                 Ok(t)
             }) {
@@ -293,9 +299,7 @@ pub fn assemble(
                         ok = false;
                         break;
                     }
-                    // Sublists may carry their own `!#if` blocks; their own
-                    // includes are not followed.
-                    out.push_str(&preprocess(&t).text);
+                    out.push_str(&t);
                 }
                 Err(e) => {
                     last = format!("{sub_url}: {e}");
@@ -421,6 +425,12 @@ mod tests {
     }
 
     #[test]
+    fn tab_after_if() {
+        assert_eq!(preprocess("!#if\tenv_firefox\nx\n!#endif\ny").text, "y\n");
+        assert_eq!(preprocess("!#ifx\nz").text, "!#ifx\nz\n");
+    }
+
+    #[test]
     fn nested_inactive_else() {
         let list = "!#if env_firefox\n!#if env_chromium\nx\n!#else\ny\n!#endif\n!#endif\nz";
         assert_eq!(preprocess(list).text, "z\n");
@@ -448,6 +458,20 @@ mod tests {
         );
         let urls = vec!["https://h/l.txt".to_string()];
         assert!(assemble(&urls, |_| Ok(hidden.clone())).is_err());
+
+        let main = format!(
+            "! Title: m\n{}!#include s.txt\n",
+            "||m.example^\n".repeat(60)
+        );
+        let sub = "!#if env_firefox\n||s.example^\n!#endif\n".to_string();
+        let got = assemble(&urls, |u| {
+            if u.ends_with("s.txt") {
+                Ok(sub.clone())
+            } else {
+                Ok(main.clone())
+            }
+        });
+        assert!(got.is_err());
     }
 
     #[test]

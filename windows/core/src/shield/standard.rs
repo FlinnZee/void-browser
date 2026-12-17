@@ -256,8 +256,9 @@ impl Standard {
     /// Generic hiding: selectors for classes and ids seen on the page.
     pub fn generic(&self, classes: &[String], ids: &[String], exc: &[String]) -> Vec<String> {
         let ok = |s: &&String| !s.is_empty() && s.len() <= MAX_TOKEN_LEN;
-        let classes = classes.iter().filter(ok).take(MAX_TOKENS);
-        let ids = ids.iter().filter(ok).take(MAX_TOKENS);
+        // One cap for the whole round, ids first since they are fewer.
+        let ids: Vec<&String> = ids.iter().filter(ok).take(MAX_TOKENS).collect();
+        let classes = classes.iter().filter(ok).take(MAX_TOKENS - ids.len());
         let exc: HashSet<String> = exc.iter().cloned().collect();
         self.engine.hidden_class_id_selectors(classes, ids, &exc)
     }
