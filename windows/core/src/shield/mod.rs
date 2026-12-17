@@ -4,11 +4,15 @@ use serde::Deserialize;
 
 use crate::domain;
 
+pub mod filters;
+pub mod standard;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum Level {
     Off,
-    #[default]
     Lite,
+    #[default]
+    Standard,
 }
 
 impl Level {
@@ -16,13 +20,15 @@ impl Level {
         match self {
             Level::Off => "off",
             Level::Lite => "lite",
+            Level::Standard => "standard",
         }
     }
 
     pub fn from_id(id: &str) -> Level {
         match id {
             "off" => Level::Off,
-            _ => Level::Lite,
+            "lite" => Level::Lite,
+            _ => Level::Standard,
         }
     }
 }
@@ -47,9 +53,10 @@ impl Default for Lite {
 
 impl Lite {
     pub fn new() -> Self {
-        let file: RuleFile =
-            serde_json::from_str(include_str!("../../../shared/shield/fallback-rules.json"))
-                .expect("fallback-rules.json");
+        let file: RuleFile = serde_json::from_str(include_str!(
+            "../../../../shared/shield/fallback-rules.json"
+        ))
+        .expect("fallback-rules.json");
         Lite {
             hosts: file
                 .domains

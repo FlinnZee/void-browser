@@ -17,9 +17,12 @@ Every Rust crate Void links is listed with its license in [DEPENDENCIES.md](DEPE
 - [psl](https://github.com/addr-rs/psl) for registrable-domain checks, built from the [Public Suffix List](https://publicsuffix.org/).
 - [url](https://github.com/servo/rust-url), [serde](https://serde.rs/), [sha2](https://github.com/RustCrypto/hashes).
 - [RustCrypto](https://github.com/RustCrypto) crates (aes, cbc, hmac, hkdf, pbkdf2, argon2, rsa) for the Bitwarden client.
+- [adblock-rust](https://github.com/brave/adblock-rust) by Brave for Shield Standard.
 
 Bitwarden is a trademark of Bitwarden, Inc. Void is not affiliated with it. The Bitwarden client in Void is its own code and contains none of Bitwarden's.
 
 ## Data
 
 The tracking-parameter, redirect and Lite Shield lists in `shared/` are this project's own, written from public documentation of the parameters and hosts involved. The Public Suffix List is used under MPL-2.0.
+
+Shield Standard downloads [EasyList and EasyPrivacy](https://easylist.to/) and the [uBlock filters](https://github.com/uBlockOrigin/uAssets) on your PC, and uses scriptlets and redirect resources from [uBlock Origin](https://github.com/gorhill/uBlock) by Raymond Hill, published separately in this repository's `shield-data` release. They keep their own licenses (GPL-3.0, or CC BY-SA 3.0 for the EasyList family) and are not part of void.exe.

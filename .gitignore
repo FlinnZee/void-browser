@@ -2,3 +2,4 @@
 /site/_site/
 *.bmp
 __pycache__/
+/tools/node_modules/

@@ -16,13 +16,14 @@ use windows::core::Interface;
 use void_core::address::{self, Engine};
 use void_core::clean::Cleaner;
 use void_core::history::History;
+use void_core::shield::standard::Standard;
 use void_core::shield::{Level, Lite};
 
 use crate::log::log;
 use crate::page::{self, Life, Tab};
 use crate::passwords::Passwords;
 use crate::store::{self, SavedTab, Session, Settings};
-use crate::{clipboard, info, install, instance, paths, ui, updater, web, window};
+use crate::{clipboard, info, install, instance, paths, shield, ui, updater, web, window};
 
 pub const WM_FLUSH: u32 = WM_APP + 1;
 pub const WM_DRAIN: u32 = WM_APP + 2;
@@ -81,6 +82,9 @@ impl Insets {
 pub struct Privacy {
     pub level: Level,
     pub lite: Lite,
+    /// The Standard engine, once loaded. Until then Standard falls back to
+    /// Lite.
+    pub standard: Option<Standard>,
     pub paused: Vec<String>,
     pub gpc: bool,
     pub clean: bool,
@@ -103,8 +107,9 @@ thread_local! {
     static MAIN: Cell<HWND> = Cell::new(HWND::default());
     static FLUSH_POSTED: Cell<bool> = const { Cell::new(false) };
     pub static PRIVACY: RefCell<Privacy> = RefCell::new(Privacy {
-        level: Level::Lite,
+        level: Level::Standard,
         lite: Lite::new(),
+        standard: None,
         paused: Vec::new(),
         gpc: true,
         clean: true,
@@ -697,7 +702,16 @@ impl App {
             }
             TIMER_HISTORY => self.save_history(),
             TIMER_LIFECYCLE => page::lifecycle(self, false),
-            TIMER_UPDATE => updater::tick(self),
+            TIMER_UPDATE => {
+                updater::tick(self);
+                shield::update(self);
+            }
+            shield::TIMER_SHIELD => {
+                unsafe {
+                    let _ = KillTimer(Some(self.hwnd), shield::TIMER_SHIELD);
+                }
+                shield::start(self);
+            }
             TIMER_SMOKE => ui::smoke_step(self),
             TIMER_CLIPBOARD => clipboard::expire(self.hwnd),
             _ => {}
@@ -813,7 +827,8 @@ pub fn main() -> i32 {
     };
     log!("webview2 runtime {engine_version}");
 
-    let settings: Settings = store::read("settings.json");
+    let mut settings: Settings = store::read("settings.json");
+    store::migrate(&mut settings);
     let session: Session = if a.smoke.is_some() {
         Session::default()
     } else {
@@ -909,6 +924,8 @@ pub fn main() -> i32 {
         SetTimer(Some(hwnd), TIMER_LIFECYCLE, 30_000, None);
         SetTimer(Some(hwnd), TIMER_HISTORY, 60_000, None);
         SetTimer(Some(hwnd), TIMER_UPDATE, 60_000, None);
+        // The Shield engine loads once the window is up (spec 3.3).
+        SetTimer(Some(hwnd), shield::TIMER_SHIELD, 1_500, None);
     }
     page::watch_memory(hwnd);
 

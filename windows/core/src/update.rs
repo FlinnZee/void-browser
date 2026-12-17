@@ -84,13 +84,14 @@ pub fn newer(candidate: &str, current: &str) -> bool {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
 
-    const KEY: &str = "RWQBbg4+qS+mzigMlTZpFRCr8UhWQzOUD2CaFSbmpz/6t48Y6t8GmDxU";
-    const BODY: &str = r#"{"version":"9.9.9","seq":42,"expires":4102444800,"url":"https://github.com/FlinnZee/void-browser/releases/download/v9.9.9/void.exe","sha256":"0000000000000000000000000000000000000000000000000000000000000000"}
+    pub(crate) const KEY: &str = "RWQBbg4+qS+mzigMlTZpFRCr8UhWQzOUD2CaFSbmpz/6t48Y6t8GmDxU";
+    pub(crate) const BODY: &str = r#"{"version":"9.9.9","seq":42,"expires":4102444800,"url":"https://github.com/FlinnZee/void-browser/releases/download/v9.9.9/void.exe","sha256":"0000000000000000000000000000000000000000000000000000000000000000"}
 "#;
-    const SIG: &str = "untrusted comment: signature from void release key CEA62FA93E0E6E01
+    pub(crate) const SIG: &str =
+        "untrusted comment: signature from void release key CEA62FA93E0E6E01
 RUQBbg4+qS+mzkIQF7VRu5mrpnLaa5oRUuFa581LlH+ee4lWlIqLle78nUsh1A8piyUCzEM6xLhZyZAcIeP+RWvYB0I6o047mws=
 trusted comment: void 9.9.9
 pi5FFVGRXtMJlsPYqHDiBEqlHskrCXu26hU2/uYUx1rtvAnfTxhn3cDeROrLbCyxQo7LrNIiXEiBrgPgULzmAg==

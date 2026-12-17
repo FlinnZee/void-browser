@@ -1,0 +1,66 @@
+{
+  "schema": 1,
+  "note": "Lists for the Standard Shield level. Downloaded at runtime, never bundled. URLs are tried in order; the first is the list's official home.",
+  "lists": [
+    {
+      "id": "easylist",
+      "name": "EasyList",
+      "urls": [
+        "https://easylist.to/easylist/easylist.txt",
+        "https://raw.githubusercontent.com/easylist/easylist/gh-pages/easylist.txt"
+      ],
+      "license": "GPL-3.0-or-later OR CC-BY-SA-3.0",
+      "trusted": true
+    },
+    {
+      "id": "easyprivacy",
+      "name": "EasyPrivacy",
+      "urls": [
+        "https://easylist.to/easylist/easyprivacy.txt",
+        "https://raw.githubusercontent.com/easylist/easylist/gh-pages/easyprivacy.txt"
+      ],
+      "license": "GPL-3.0-or-later OR CC-BY-SA-3.0",
+      "trusted": true
+    },
+    {
+      "id": "ublock-filters",
+      "name": "uBlock filters",
+      "urls": [
+        "https://ublockorigin.github.io/uAssets/filters/filters.txt",
+        "https://raw.githubusercontent.com/uBlockOrigin/uAssets/master/filters/filters.txt"
+      ],
+      "license": "GPL-3.0-only",
+      "trusted": true
+    },
+    {
+      "id": "ublock-privacy",
+      "name": "uBlock filters: Privacy",
+      "urls": [
+        "https://ublockorigin.github.io/uAssets/filters/privacy.txt",
+        "https://raw.githubusercontent.com/uBlockOrigin/uAssets/master/filters/privacy.txt"
+      ],
+      "license": "GPL-3.0-only",
+      "trusted": true
+    },
+    {
+      "id": "ublock-quick-fixes",
+      "name": "uBlock filters: Quick fixes",
+      "urls": [
+        "https://ublockorigin.github.io/uAssets/filters/quick-fixes.txt",
+        "https://raw.githubusercontent.com/uBlockOrigin/uAssets/master/filters/quick-fixes.txt"
+      ],
+      "license": "GPL-3.0-only",
+      "trusted": true
+    },
+    {
+      "id": "ublock-unbreak",
+      "name": "uBlock filters: Unbreak",
+      "urls": [
+        "https://ublockorigin.github.io/uAssets/filters/unbreak.txt",
+        "https://raw.githubusercontent.com/uBlockOrigin/uAssets/master/filters/unbreak.txt"
+      ],
+      "license": "GPL-3.0-only",
+      "trusted": true
+    }
+  ]
+}

@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Shield Standard, the new default: Brave's adblock-rust engine with EasyList, EasyPrivacy and the uBlock filters. It blocks ads and trackers from any host, including ads a site serves itself, hides leftover ad boxes, and runs uBlock Origin's scriptlets where the lists call for them (YouTube video ads, anti-adblock walls). Lists download in the background and update themselves; Lite covers the gap until they arrive. Existing installs move from Lite to Standard; Lite stays available in Settings.
+
 ## 0.2.0 (2026-12-07)
 
 - Google is the default search engine for new installs. Existing settings are kept.
