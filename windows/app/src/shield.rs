@@ -325,11 +325,16 @@ pub fn page_script(url: &str, host: &str) -> Option<(String, Vec<String>)> {
     })
 }
 
-/// Generic rules for the classes and ids a page reported.
-pub fn generic(classes: &[String], ids: &[String], exc: &[String]) -> Vec<String> {
+/// Generic rules for the classes and ids a page on `host` reported. Nothing
+/// once Shield has left Standard or the site was paused after the page
+/// loaded.
+pub fn generic(host: &str, classes: &[String], ids: &[String], exc: &[String]) -> Vec<String> {
     PRIVACY.with(|p| {
-        p.borrow()
-            .standard
+        let p = p.borrow();
+        if p.level != Level::Standard || void_core::shield::paused(host, &p.paused) {
+            return Vec::new();
+        }
+        p.standard
             .as_ref()
             .map(|s| s.generic(classes, ids, exc))
             .unwrap_or_default()

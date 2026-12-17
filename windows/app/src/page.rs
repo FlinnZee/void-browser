@@ -1012,7 +1012,7 @@ fn shield_generic(wv: &ICoreWebView2, net: &Rc<RefCell<Net>>, source: &str, v: &
             })
             .unwrap_or_default()
     };
-    let sel = crate::shield::generic(&strings("c"), &strings("i"), &exc);
+    let sel = crate::shield::generic(&top, &strings("c"), &strings("i"), &exc);
     if sel.is_empty() {
         return;
     }
