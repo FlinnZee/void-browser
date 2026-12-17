@@ -167,7 +167,7 @@ for (const [name, props] of entries) {
   const mime = mimes[ext];
   if (!mime) continue; // e.g. `empty`, which adblock-rust has no type for
   if (!/^[\w.-]+$/.test(name)) fail(`redirect ${name}: unexpected name`);
-  if (!claim(name)) continue;
+  if (!claim(name)) fail(`redirect ${name}: name already used by another resource`);
   const raw = readFileSync(join(root, 'src/web_accessible_resources', name));
   const textual = !['gif', 'png', 'mp3', 'mp4'].includes(ext);
   const content = textual ? b64(raw.toString('utf8').replace(/\r/g, '')) : raw.toString('base64');

@@ -14,6 +14,8 @@ on:
     branches: [main]
     paths:
       - "tools/shield-resources.mjs"
+      - "tools/sign.py"
+      - "windows/core/src/update.rs"
       - ".github/workflows/shield-data.yml"
   workflow_dispatch:
 

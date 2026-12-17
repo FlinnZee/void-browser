@@ -251,7 +251,10 @@
   };
   const report = () => {
     if (!post || (!newC.length && !newI.length)) return;
-    post({ t: 'shield', c: newC.slice(0, 4000), i: newI.slice(0, 4000) });
+    // The host reads at most 4000 of each per message, so send in chunks.
+    for (let k = 0; k < Math.max(newC.length, newI.length); k += 4000) {
+      post({ t: 'shield', c: newC.slice(k, k + 4000), i: newI.slice(k, k + 4000) });
+    }
     newC = [];
     newI = [];
   };

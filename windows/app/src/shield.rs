@@ -121,11 +121,16 @@ fn build_from_cache(catalog: &[ListInfo]) -> Option<Standard> {
     let t = std::time::Instant::now();
     let s = Standard::build(sources);
     log!("shield: engine built in {:?}", t.elapsed());
-    if let Err(e) = write_file(&dir().join("engine.bin"), &s.serialize()) {
-        log!("shield: cannot cache engine: {e}");
-    }
     let mut meta = read_meta();
-    meta.engine = engine_key(catalog);
+    // The key only names a cache file that was actually written, so a
+    // failed write can never pair the new key with an older engine.bin.
+    meta.engine = match write_file(&dir().join("engine.bin"), &s.serialize()) {
+        Ok(()) => engine_key(catalog),
+        Err(e) => {
+            log!("shield: cannot cache engine: {e}");
+            String::new()
+        }
+    };
     write_meta(&meta);
     Some(s)
 }

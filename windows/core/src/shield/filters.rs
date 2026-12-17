@@ -49,6 +49,8 @@ const TRUE_TOKENS: &[&str] = &[
     "ext_ubo",
 ];
 
+const MAX_CONDITION: usize = 256;
+
 fn token(t: &str) -> bool {
     TRUE_TOKENS.contains(&t)
 }
@@ -56,6 +58,11 @@ fn token(t: &str) -> bool {
 /// Evaluates a uBlock `!#if` condition: tokens, `!`, `&&`, `||` and
 /// parentheses. Anything it cannot read counts as false.
 fn eval(expr: &str) -> bool {
+    // Real conditions are a few tokens long. The cap also bounds the
+    // parser's recursion, which a line of `!!!!...` would otherwise drive.
+    if expr.len() > MAX_CONDITION {
+        return false;
+    }
     let toks = lex(expr);
     let mut p = Parser { toks: &toks, i: 0 };
     let v = p.or();
@@ -381,6 +388,13 @@ mod tests {
         assert!(!eval("env_chromium && ("));
         assert!(!eval("env_chromium $"));
         assert!(!eval(""));
+        assert!(!eval(&"!".repeat(200_000)));
+        assert!(!eval(&format!(
+            "{}env_chromium{}",
+            "(".repeat(100_000),
+            ")".repeat(100_000)
+        )));
+        assert!(eval(&format!("{}env_chromium", "!!".repeat(60))));
     }
 
     #[test]
