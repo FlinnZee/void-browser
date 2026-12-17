@@ -234,12 +234,17 @@
         return;
     }
   };
+  const forceImportant = (decls) =>
+    splitDecls(decls)
+      .filter((d) => d.includes(':'))
+      .map((d) => `${d.replace(/!important/gi, '').trim()} !important`)
+      .join(';');
   const runProcs = () => {
     for (const p of procs) {
       try {
         // A plain selector with a style action is just a stylesheet rule.
         if (p.selector.length === 1 && p.selector[0].type === 'css-selector' && p.action?.type === 'style') {
-          hide([p.selector[0].arg], p.action.arg);
+          hide([p.selector[0].arg], forceImportant(p.action.arg));
           continue;
         }
         for (const n of select(p.selector)) act(n, p.action);

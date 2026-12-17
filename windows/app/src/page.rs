@@ -872,6 +872,7 @@ fn filter(
     unsafe {
         let _ = args.ResourceContext(&mut ctx);
     }
+    let method = web::take(|p| unsafe { req.Method(p) });
     let host = host_of(&uri).unwrap_or_default();
     let (top, page) = {
         let n = net.borrow();
@@ -891,7 +892,7 @@ fn filter(
             Verdict::Allow
         } else {
             match (&p.standard, p.level) {
-                (Some(s), Level::Standard) => s.check(&uri, &page, kind_of(ctx)),
+                (Some(s), Level::Standard) => s.check(&uri, &page, kind_of(ctx), &method),
                 // Lite, and Standard until its engine is ready.
                 _ if p.lite.blocks(&host, &top) => Verdict::Block,
                 _ => Verdict::Allow,

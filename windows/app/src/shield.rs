@@ -232,12 +232,17 @@ fn refresh(now: u64) -> Option<Standard> {
     if failed {
         meta.last_failure = now;
     }
-    write_meta(&meta);
-    if changed {
+    // The engine is rebuilt before the new timestamps are saved, so a crash
+    // in between leaves the lists due and they are fetched again.
+    let engine = if changed {
         build_from_cache(&catalog).map(with_resources)
     } else {
         None
-    }
+    };
+    let engine_key = read_meta().engine;
+    meta.engine = engine_key;
+    write_meta(&meta);
+    engine
 }
 
 /// Fetches the signed bundle. Only a verified copy is ever written to disk.

@@ -245,8 +245,9 @@ pub fn include_url(parent: &str, name: &str) -> Option<String> {
     if !include_ok(name) {
         return None;
     }
-    let cut = parent.rfind('/')?;
-    Some(format!("{}{name}", &parent[..=cut]))
+    let base = parent.split(['?', '#']).next().unwrap_or(parent);
+    let cut = base.rfind('/')?;
+    Some(format!("{}{name}", &base[..=cut]))
 }
 
 /// Downloads a list through `fetch`, applies its directives and inlines its
@@ -271,6 +272,11 @@ pub fn assemble(
             continue;
         }
         let main = preprocess(&text);
+        // Rules hidden in blocks that are false here do not count.
+        if let Err(e) = check(&main.text) {
+            last = format!("{url}: {e:?} after directives");
+            continue;
+        }
         let mut out = main.text;
         let mut ok = true;
         for name in &main.includes {
@@ -371,7 +377,7 @@ pub fn expires_hours(text: &str) -> Option<u64> {
         } else if unit.starts_with('h') {
             n
         } else if unit.starts_with('d') {
-            n * 24
+            n.saturating_mul(24)
         } else {
             return None;
         };
@@ -426,8 +432,22 @@ mod tests {
             include_url("https://h/filters/filters.txt", "filters-2024.txt").as_deref(),
             Some("https://h/filters/filters-2024.txt")
         );
+        assert_eq!(
+            include_url("https://h/f/x.txt?v=a/b", "s.txt").as_deref(),
+            Some("https://h/f/s.txt")
+        );
         assert_eq!(include_url("https://h/f/x.txt", "a/b.txt"), None);
         assert_eq!(include_url("https://h/f/x.txt", ".hidden.txt"), None);
+    }
+
+    #[test]
+    fn rules_behind_false_blocks_do_not_count() {
+        let hidden = format!(
+            "! Title: x\n!#if env_firefox\n{}!#endif\n",
+            "||a.example^\n".repeat(60)
+        );
+        let urls = vec!["https://h/l.txt".to_string()];
+        assert!(assemble(&urls, |_| Ok(hidden.clone())).is_err());
     }
 
     #[test]
@@ -455,6 +475,10 @@ mod tests {
         assert_eq!(expires_hours("! Expires: 6 hrs\n"), Some(6));
         assert_eq!(expires_hours("! Expires: 3 weeks\n"), None);
         assert_eq!(expires_hours("! Expires: 2\n"), Some(48));
+        assert_eq!(
+            expires_hours("! Expires: 18446744073709551615 days\n"),
+            Some(336)
+        );
     }
 
     #[test]

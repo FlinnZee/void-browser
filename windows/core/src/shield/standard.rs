@@ -221,8 +221,8 @@ impl Standard {
     }
 
     /// `url` is the request, `page` the top-level page URL.
-    pub fn check(&self, url: &str, page: &str, kind: Kind) -> Verdict {
-        let Ok(req) = adblock::request::Request::new(url, page, kind.as_str(), "GET") else {
+    pub fn check(&self, url: &str, page: &str, kind: Kind, method: &str) -> Verdict {
+        let Ok(req) = adblock::request::Request::new(url, page, kind.as_str(), method) else {
             return Verdict::Allow;
         };
         let r = self.engine.check_network_request(&req);
@@ -271,6 +271,7 @@ mod tests {
     const LIST: &str = r#"
 ||ads.example^
 ||tracker.example^$third-party
+||beacon.example^$method=post
 /banner/ad-*.js
 @@||ads.example/allowed.js
 ||cdn.example/noop/*.js$script,redirect=noopjs
@@ -307,42 +308,52 @@ nogeneric.example#@#.ad-slot
         let s = engine();
         let page = "https://news.example.com/";
         assert_eq!(
-            s.check("https://ads.example/x.js", page, Kind::Script),
+            s.check("https://ads.example/x.js", page, Kind::Script, "GET"),
             Verdict::Block
         );
         assert_eq!(
-            s.check("https://sub.ads.example/p.gif", page, Kind::Image),
+            s.check("https://sub.ads.example/p.gif", page, Kind::Image, "GET"),
             Verdict::Block
         );
         assert_eq!(
-            s.check("https://ads.example/allowed.js", page, Kind::Script),
+            s.check("https://ads.example/allowed.js", page, Kind::Script, "GET"),
             Verdict::Allow
         );
         assert_eq!(
             s.check(
                 "https://news.example.com/banner/ad-1.js",
                 page,
-                Kind::Script
+                Kind::Script,
+                "GET"
             ),
             Verdict::Block
         );
         assert_eq!(
-            s.check("https://tracker.example/t", page, Kind::Xhr),
+            s.check("https://tracker.example/t", page, Kind::Xhr, "GET"),
             Verdict::Block
         );
         assert_eq!(
             s.check(
                 "https://tracker.example/t",
                 "https://tracker.example/",
-                Kind::Xhr
+                Kind::Xhr,
+                "GET"
             ),
             Verdict::Allow
         );
         assert_eq!(
-            s.check("https://news.example.com/app.js", page, Kind::Script),
+            s.check("https://news.example.com/app.js", page, Kind::Script, "GET"),
             Verdict::Allow
         );
-        match s.check("https://cdn.example/noop/a.js", page, Kind::Script) {
+        assert_eq!(
+            s.check("https://beacon.example/b", page, Kind::Xhr, "POST"),
+            Verdict::Block
+        );
+        assert_eq!(
+            s.check("https://beacon.example/b", page, Kind::Xhr, "GET"),
+            Verdict::Allow
+        );
+        match s.check("https://cdn.example/noop/a.js", page, Kind::Script, "GET") {
             Verdict::Redirect(d) => assert!(d.starts_with("data:application/javascript;base64,")),
             v => panic!("{v:?}"),
         }
@@ -455,7 +466,12 @@ nogeneric.example#@#.ad-slot
         let bytes = s.serialize();
         let back = Standard::deserialize(&bytes).expect("deserialize");
         assert_eq!(
-            back.check("https://ads.example/x.js", "https://a.org/", Kind::Script),
+            back.check(
+                "https://ads.example/x.js",
+                "https://a.org/",
+                Kind::Script,
+                "GET"
+            ),
             Verdict::Block
         );
         assert!(Standard::deserialize(b"garbage").is_none());
@@ -548,7 +564,7 @@ mod real {
         ];
         for (u, p, k) in cases {
             let t = Instant::now();
-            let v = s2.check(u, p, k);
+            let v = s2.check(u, p, k, "GET");
             eprintln!(
                 "{:>8?} {u} -> {}",
                 t.elapsed(),
@@ -565,6 +581,7 @@ mod real {
                 &format!("https://cdn{}.site{}.com/a/b/c{}.js?x=1", i % 7, i % 13, i),
                 page,
                 Kind::Script,
+                "GET",
             );
         }
         eprintln!("avg check {:?}", t.elapsed() / n);
