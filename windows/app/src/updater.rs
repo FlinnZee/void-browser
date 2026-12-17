@@ -106,6 +106,10 @@ fn run(last_seq: u64) -> Result<Option<(String, u64)>, String> {
         let _ = std::fs::remove_file(&part);
         return Err("downloaded file does not match the signed hash".into());
     }
+    // The signed manifest stays with the staged build so start-up can check
+    // the build again before running it.
+    std::fs::write(with_suffix(STAGED_MANIFEST), &body).map_err(|e| e.to_string())?;
+    std::fs::write(with_suffix(STAGED_SIG), &sig).map_err(|e| e.to_string())?;
     std::fs::rename(&part, with_suffix(".new")).map_err(|e| e.to_string())?;
     Ok(Some((m.version, m.seq)))
 }
@@ -141,6 +145,32 @@ pub fn on_result(app: &mut App) {
     app::touch();
 }
 
+const STAGED_MANIFEST: &str = ".new.json";
+const STAGED_SIG: &str = ".new.json.minisig";
+
+fn remove_staged() {
+    for suffix in [".new", STAGED_MANIFEST, STAGED_SIG] {
+        let _ = std::fs::remove_file(with_suffix(suffix));
+    }
+}
+
+/// Checks the staged build against the signed manifest saved next to it.
+fn staged_verified(staged: &std::path::Path) -> Result<String, String> {
+    let body = std::fs::read(with_suffix(STAGED_MANIFEST)).map_err(|e| e.to_string())?;
+    let sig = std::fs::read_to_string(with_suffix(STAGED_SIG)).map_err(|e| e.to_string())?;
+    let mut file = std::fs::File::open(staged).map_err(|e| e.to_string())?;
+    let mut hasher = Sha256::new();
+    std::io::copy(&mut file, &mut hasher).map_err(|e| e.to_string())?;
+    let got: String = hasher
+        .finalize()
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect();
+    update::verify_staged(update::PUBLIC_KEY, &body, &sig, info::VERSION, &got)
+        .map(|m| m.version)
+        .map_err(|r| format!("{r:?}"))
+}
+
 /// Start-up: if a verified build is staged, swap it in and start it. Renaming
 /// a running exe is allowed on NTFS, so the swap needs no helper process.
 pub fn apply_staged() -> bool {
@@ -148,6 +178,14 @@ pub fn apply_staged() -> bool {
     let staged = with_suffix(".new");
     if !staged.exists() {
         return false;
+    }
+    match staged_verified(&staged) {
+        Ok(version) => log!("staged update {version} verified"),
+        Err(e) => {
+            log!("staged update rejected ({e}), removing it");
+            remove_staged();
+            return false;
+        }
     }
     let old = with_suffix(".old");
     let _ = std::fs::remove_file(&old);
@@ -160,6 +198,7 @@ pub fn apply_staged() -> bool {
         let _ = std::fs::rename(&old, &exe);
         return false;
     }
+    remove_staged();
     log!("update applied");
     relaunch(&exe)
 }
