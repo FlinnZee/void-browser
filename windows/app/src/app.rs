@@ -942,8 +942,13 @@ pub fn main() -> i32 {
 /// Command-line arguments can be file paths (from the shell's "Open with").
 fn to_url(arg: &str) -> String {
     let p = std::path::Path::new(arg);
-    if p.is_absolute() && p.exists() {
-        return format!("file:///{}", arg.replace('\\', "/"));
+    if p.is_absolute()
+        && p.exists()
+        && let Ok(u) = url::Url::from_file_path(p)
+    {
+        // Percent-encodes `#`, `%`, spaces and the like, which a plain
+        // `file:///` prefix would leave to be read as URL syntax.
+        return u.into();
     }
     address::resolve(arg, Engine::default()).unwrap_or_default()
 }

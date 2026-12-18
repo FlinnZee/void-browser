@@ -490,8 +490,22 @@ fn configure(
                     }
                 }
                 let host = host_of(&uri).unwrap_or_default();
+                let mut redirected = BOOL::default();
+                let _ = args.IsRedirected(&mut redirected);
+                // The upgraded https page sent us back to http on the same
+                // host: the site will not serve https, so stop upgrading it
+                // or the two redirects would loop forever.
+                let downgraded = redirected.as_bool()
+                    && uri.starts_with("http://")
+                    && n.borrow().upgraded.as_ref().is_some_and(|(_, http)| {
+                        host_of(http).is_some_and(|h| h.eq_ignore_ascii_case(&host))
+                    });
                 let (cleaned, upgrade, gpc) = PRIVACY.with(|p| {
-                    let p = p.borrow();
+                    let mut p = p.borrow_mut();
+                    if downgraded {
+                        log!("https redirected back to http, loading over http");
+                        p.http_ok.insert(host.clone());
+                    }
                     let cleaned = (p.clean && !back_forward)
                         .then(|| p.cleaner.clean(&uri))
                         .flatten();

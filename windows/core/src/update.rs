@@ -25,6 +25,8 @@ pub enum Reject {
     Replay,
     NotNewer,
     Source,
+    /// A staged file does not match the hash in its signed manifest.
+    Hash,
 }
 
 /// Checks the signature first, then every field. `last_seq` is the highest
@@ -37,6 +39,21 @@ pub fn verify(
     last_seq: u64,
     now: u64,
 ) -> Result<Manifest, Reject> {
+    let m = signed(key, body, sig)?;
+    if m.expires <= now {
+        return Err(Reject::Expired);
+    }
+    if m.seq <= last_seq {
+        return Err(Reject::Replay);
+    }
+    if !newer(&m.version, current) {
+        return Err(Reject::NotNewer);
+    }
+    Ok(m)
+}
+
+/// The signature, format and source checks shared by every manifest use.
+fn signed(key: &str, body: &[u8], sig: &str) -> Result<Manifest, Reject> {
     let key = PublicKey::from_base64(key).map_err(|_| Reject::Signature)?;
     let sig = Signature::decode(sig).map_err(|_| Reject::Signature)?;
     key.verify(body, &sig, false)
@@ -49,14 +66,27 @@ pub fn verify(
     if !m.url.starts_with(DOWNLOAD_PREFIX) {
         return Err(Reject::Source);
     }
-    if m.expires <= now {
-        return Err(Reject::Expired);
-    }
-    if m.seq <= last_seq {
-        return Err(Reject::Replay);
-    }
+    Ok(m)
+}
+
+/// Checked again at start-up, just before a staged build is swapped in: the
+/// manifest saved with it must still carry a valid signature, name a newer
+/// version than the running one, and hash to `file_sha256`. Expiry and replay
+/// were checked at download time and are not checked again, so a staged
+/// update still applies after a long time offline.
+pub fn verify_staged(
+    key: &str,
+    body: &[u8],
+    sig: &str,
+    current: &str,
+    file_sha256: &str,
+) -> Result<Manifest, Reject> {
+    let m = signed(key, body, sig)?;
     if !newer(&m.version, current) {
         return Err(Reject::NotNewer);
+    }
+    if !m.sha256.eq_ignore_ascii_case(file_sha256) {
+        return Err(Reject::Hash);
     }
     Ok(m)
 }
@@ -149,7 +179,32 @@ pi5FFVGRXtMJlsPYqHDiBEqlHskrCXu26hU2/uYUx1rtvAnfTxhn3cDeROrLbCyxQo7LrNIiXEiBrgPg
         );
         let other = "RWQf6LRCGA9i53mlYecO4IzT51TGPpvWucNSCh1CBM0QTaLn73Y7GFO3";
         assert_eq!(
+            verify_staged(other, body, SIG, "0.1.0", &"0".repeat(64)),
+            Err(Reject::Signature)
+        );
+        assert_eq!(
             verify(other, body, SIG, "0.1.0", 0, now),
+            Err(Reject::Signature)
+        );
+    }
+
+    #[test]
+    fn staged() {
+        let body = BODY.as_bytes();
+        let zeros = "0".repeat(64);
+        let m = verify_staged(KEY, body, SIG, "0.1.0", &zeros).unwrap();
+        assert_eq!(m.version, "9.9.9");
+        assert_eq!(
+            verify_staged(KEY, body, SIG, "0.1.0", &"1".repeat(64)),
+            Err(Reject::Hash)
+        );
+        assert_eq!(
+            verify_staged(KEY, body, SIG, "9.9.9", &zeros),
+            Err(Reject::NotNewer)
+        );
+        let tampered = BODY.replace("9.9.9", "9.9.8");
+        assert_eq!(
+            verify_staged(KEY, tampered.as_bytes(), SIG, "0.1.0", &zeros),
             Err(Reject::Signature)
         );
     }
