@@ -2,9 +2,15 @@
 
 ## What Void sends
 
-Void itself makes one kind of request on its own: the daily update check to
-`github.com/FlinnZee/void-browser/releases`. It sends a `Void/<version>`
-user agent and nothing else. Turn it off in Settings > Updates.
+Void itself makes two kinds of request on its own, each with a `Void/<version>`
+user agent and nothing else:
+
+- The daily update check to `github.com/FlinnZee/void-browser/releases`. Turn
+  it off in Settings > Updates.
+- With Shield on Standard, downloads of its filter lists from `easylist.to`
+  and `ublockorigin.github.io` (or their GitHub mirrors) when they expire,
+  usually every few days, and of the signed scriptlet bundle from this
+  repository's `shield-data` release. Choosing Lite or Off stops them.
 
 There is no telemetry, crash reporting, Void account or sync. Typing in the
 address field sends nothing until you press Enter; there are no search
@@ -32,7 +38,8 @@ settings. Void does not change those settings and cannot see that data.
 
 | Feature | Default | What it does |
 |---|---|---|
-| Shield Lite | on | Blocks third-party requests to a short list of ad and tracking hosts. Never blocks the site you are on. Pause per site from the shield icon. |
+| Shield Standard | on | Blocks ad and tracking requests with EasyList, EasyPrivacy and the uBlock filters, hides ad elements and runs the lists' scriptlets in the page. To hide generic ad boxes the page reports its CSS class and id names to Void, which answers with matching rules; this never leaves your PC. Never blocks the page you open. Pause per site from the shield icon. |
+| Shield Lite | | Only blocks third-party requests to a short built-in list of ad and tracking hosts. Used by Standard until its lists have downloaded. |
 | Clean links | on | Removes known tracking parameters (`utm_*`, `fbclid`, `gclid`, `mc_eid` and others in `shared/privacy/tracking-params.json`) and skips known redirect wrappers (`shared/privacy/debounce.json`). |
 | HTTPS first | on | Tries https for http links and falls back to http for the session if the site has no working certificate. Local addresses are left alone. |
 | Global Privacy Control | on | Sends `Sec-GPC: 1` and sets `navigator.globalPrivacyControl`. Its legal weight depends on where you live. |
@@ -41,7 +48,8 @@ settings. Void does not change those settings and cannot see that data.
 ## What stays on your computer
 
 History, the open session, settings and favicons are stored under
-`%APPDATA%\Void` and `%LOCALAPPDATA%\Void`. Settings > System clears history.
+`%APPDATA%\Void` and `%LOCALAPPDATA%\Void`. Shield's lists and compiled
+engine are a cache in `%LOCALAPPDATA%\Void\shield` that is safe to delete. Settings > System clears history.
 `void.exe --uninstall` asks whether to delete this data too, and then
 separately whether to delete your saved passwords.
 

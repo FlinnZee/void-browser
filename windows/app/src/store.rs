@@ -9,6 +9,8 @@ use crate::paths;
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Settings {
+    /// A file without the key predates schema 2, so it must migrate.
+    #[serde(default = "schema_1")]
     pub schema: u32,
     pub engine: String,
     /// "vertical" | "horizontal"
@@ -39,6 +41,24 @@ pub struct Settings {
     pub device_id: String,
 }
 
+const SCHEMA: u32 = 2;
+
+fn schema_1() -> u32 {
+    1
+}
+
+/// Brings settings from older versions up to date.
+pub fn migrate(s: &mut Settings) {
+    if s.schema < 2 {
+        // Lite was the only "on" level before Standard existed, so it meant
+        // "block ads", not a choice of the smaller list.
+        if s.shield == "lite" {
+            s.shield = "standard".into();
+        }
+        s.schema = 2;
+    }
+}
+
 #[derive(Debug, Clone, Copy, Serialize, Deserialize)]
 pub struct WindowPlace {
     pub x: i32,
@@ -51,12 +71,12 @@ pub struct WindowPlace {
 impl Default for Settings {
     fn default() -> Self {
         Settings {
-            schema: 1,
+            schema: SCHEMA,
             engine: "google".into(),
             layout: "vertical".into(),
             folded: false,
             theme: "dark".into(),
-            shield: "lite".into(),
+            shield: "standard".into(),
             paused: Vec::new(),
             gpc: true,
             clean_urls: true,

@@ -90,10 +90,40 @@ from Windows (`CreateMemoryResourceNotification`) unloads hidden tabs at once.
 
 ## Shield and privacy
 
-Shield runs in `WebResourceRequested` for http and https subresources. It
-compares the request host against the Lite rules only when the request is
-third-party, using registrable domains from the Public Suffix List. Blocked
-requests get an empty 403 response from the host.
+Shield runs in `WebResourceRequested` for http and https subresources and
+answers synchronously. The top-level document is never blocked.
+
+Lite compares the request host against a built-in list only when the request
+is third-party, using registrable domains from the Public Suffix List.
+
+Standard uses Brave's adblock-rust engine (`core/src/shield/standard.rs`) with
+the lists in `shared/shield/lists.json`. `app/src/shield.rs` downloads them
+into `%LOCALAPPDATA%\Void\shield\lists`, applies uBlock's `!#if` and
+`!#include` directives (`core/src/shield/filters.rs`), compiles the engine on a
+worker and caches it as `engine.bin`, so later starts only deserialize it
+(about 6 ms). Until the engine is ready, Standard falls back to Lite. Lists
+refresh when their `Expires` header says so; a failed download keeps the old
+copy and retries three hours later.
+
+Each request is typed from its WebView2 resource context and checked against
+the tab's page URL. Blocked requests get an empty 403; `$redirect` rules get
+the replacement resource (a no-op script, a 1x1 gif) with a 200.
+
+Cosmetic rules and scriptlets go into the page through a per-tab script
+(`app/src/shield.js`) that is swapped in `NavigationStarting` with
+`AddScriptToExecuteOnDocumentCreated`, so it runs before the page's own
+scripts. It holds the site's hiding selectors, its procedural rules
+(`:has-text()`, `:upward()`, `:remove()` and the rest of uBlock's set) and its
+scriptlets. Hiding rules go into one constructed stylesheet, each inserted on
+its own so a rule can never carry more than a selector and the hiding
+declaration. For generic rules the top frame reports the class and id names it
+sees, batched every 150 ms, and Void answers with the matching selectors.
+
+Scriptlets come from a bundle that CI builds from a pinned uBlock Origin
+release (`tools/shield-resources.mjs` parses the sources and never runs them)
+and signs with the release key. The app only uses a copy whose signature
+verifies. Only the vetted lists in the catalog may use scriptlets that uBlock
+marks as needing trust.
 
 Link cleaning and HTTPS-first run in `NavigationStarting`: the navigation is
 cancelled and restarted with the rewritten URL. A failed https attempt with a

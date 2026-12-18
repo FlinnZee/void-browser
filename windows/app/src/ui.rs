@@ -426,7 +426,11 @@ fn set(app: &mut App, key: &str, v: &Value) {
                 web::color_scheme(wv, &theme);
             }
         }
-        "shield" => s.shield = v.as_str().unwrap_or("lite").into(),
+        "shield" => {
+            if let Some(level) = v.as_str() {
+                s.shield = shield::Level::from_id(level).id().into();
+            }
+        }
         "gpc" => s.gpc = v.as_bool().unwrap_or(true),
         "cleanUrls" => s.clean_urls = v.as_bool().unwrap_or(true),
         "httpsFirst" => s.https_first = v.as_bool().unwrap_or(true),
@@ -607,6 +611,9 @@ fn on_message(app: &mut App, v: Value) {
         "set" => {
             let key = v["key"].as_str().unwrap_or_default().to_string();
             set(app, &key, &v["value"]);
+            if key == "shield" {
+                crate::shield::start(app);
+            }
             app::touch();
         }
         "pause" => {

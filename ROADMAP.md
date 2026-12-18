@@ -4,9 +4,9 @@ Rough order, no dates.
 
 ## Next
 
-- Shield Standard and Strict levels with a real filter-list engine and
-  downloadable lists (EasyList, EasyPrivacy and similar, with their licenses
-  tracked).
+- Shield Strict (generic hiding everywhere, annoyance and malware lists), a
+  Lists page in Settings with per-list toggles and "Update now", and a
+  "Report broken page" button.
 - Reader mode.
 - Bookmarks (a flat list plus pinned tabs, nothing more).
 - Remappable keys through `keymap.json`.

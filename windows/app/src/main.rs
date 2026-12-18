@@ -29,6 +29,8 @@ mod paths;
 #[cfg(windows)]
 mod scheme;
 #[cfg(windows)]
+mod shield;
+#[cfg(windows)]
 mod store;
 #[cfg(windows)]
 mod ui;

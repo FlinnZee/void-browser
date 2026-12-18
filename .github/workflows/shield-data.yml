@@ -1,0 +1,84 @@
+name: shield-data
+
+# Builds the Standard Shield's scriptlet and redirect bundle from a pinned
+# uBlock Origin release, signs it with the release key and publishes it as
+# the `shield-data` pre-release. The app downloads it from there and checks
+# the signature. The bundle is GPL-3.0 data from uBlock Origin, so it ships
+# with that license and a link to the exact source commit, and is never
+# built into void.exe.
+#
+# To move to a newer uBlock Origin, change UBO_TAG and UBO_COMMIT together.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "tools/shield-resources.mjs"
+      - "tools/sign.py"
+      - "windows/core/src/update.rs"
+      - ".github/workflows/shield-data.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: shield-data
+  cancel-in-progress: false
+
+env:
+  UBO_TAG: "1.77.4"
+  UBO_COMMIT: "107ff911f2c091fb38ef9b3d3c7e84e2d0eb18fa"
+  ACORN: "8.19.2"
+
+jobs:
+  bundle:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # The token is only for the publish step.
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: uBlock Origin source
+        run: |
+          git clone --quiet --depth 1 --branch "$UBO_TAG" https://github.com/gorhill/uBlock ubo
+          got=$(git -C ubo rev-parse HEAD)
+          test "$got" = "$UBO_COMMIT" || { echo "tag $UBO_TAG is $got, expected $UBO_COMMIT"; exit 1; }
+      - name: build
+        run: |
+          npm install --no-save --no-package-lock --prefix tools "acorn@$ACORN"
+          mkdir dist
+          node tools/shield-resources.mjs ubo dist/resources.json
+          cp ubo/LICENSE.txt dist/LICENSE-uBlock-Origin.txt
+          {
+            echo "Scriptlet and redirect resources for Void's Shield, assembled from uBlock Origin."
+            echo "License: GPL-3.0 (see LICENSE-uBlock-Origin.txt)."
+            echo "Source: https://github.com/gorhill/uBlock/tree/$UBO_COMMIT (tag $UBO_TAG)"
+            echo "Builder: https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_SHA/tools/shield-resources.mjs"
+          } > dist/SOURCE.txt
+      - name: sign
+        env:
+          VOID_SIGNING_KEY: ${{ secrets.VOID_SIGNING_KEY }}
+        run: |
+          test -n "$VOID_SIGNING_KEY" || { echo "VOID_SIGNING_KEY secret is missing"; exit 1; }
+          pip install --quiet cryptography
+          python3 tools/sign.py sign dist/resources.json "void shield-data ubo $UBO_TAG"
+          python3 tools/sign.py pubkey > pub.txt
+          grep -q "$(cat pub.txt)" windows/core/src/update.rs || { echo "signing key does not match the app's public key"; exit 1; }
+          rm pub.txt
+          (cd dist && sha256sum resources.json > SHA256SUMS)
+      - name: publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          notes="Data for Void's Shield: uBlock Origin $UBO_TAG scriptlets and redirect resources (GPL-3.0). Void downloads this itself; there is nothing to install. See SOURCE.txt."
+          if ! gh release view shield-data > /dev/null 2>&1; then
+            gh release create shield-data --prerelease --title "Shield data" --notes "$notes" --target "$GITHUB_SHA"
+          else
+            gh release edit shield-data --prerelease --notes "$notes"
+          fi
+          gh release upload shield-data dist/resources.json dist/resources.json.minisig \
+            dist/LICENSE-uBlock-Origin.txt dist/SOURCE.txt dist/SHA256SUMS --clobber

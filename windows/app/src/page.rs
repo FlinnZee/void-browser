@@ -16,6 +16,7 @@ use windows::Win32::System::Threading::{
 use windows::Win32::UI::WindowsAndMessaging::{PostMessageW, SetTimer};
 use windows::core::{BOOL, Interface, Result, w};
 
+use void_core::shield::standard::{self, Kind, MAX_TOKENS, Verdict};
 use void_core::shield::{self, Level};
 use void_core::{address, domain};
 
@@ -49,7 +50,16 @@ impl Life {
 #[derive(Default)]
 pub struct Net {
     pub top: String,
+    /// The top-level URL, which the Standard engine needs as the source of
+    /// every subresource.
+    pub page: String,
     pub blocked: u32,
+    /// The per-navigation Shield script registered with WebView2, and a
+    /// counter so a late registration for an old navigation removes itself.
+    pub shield_script: Option<String>,
+    pub shield_gen: u64,
+    /// Classes and ids generic rules must not hide on this page.
+    pub shield_exc: Vec<String>,
     /// (https target, original http URL) while an HTTPS-first upgrade loads.
     pub upgraded: Option<(String, String)>,
 }
@@ -462,7 +472,7 @@ fn configure(
 
         let n = net.clone();
         wv.add_NavigationStarting(
-            &NavigationStartingEventHandler::create(Box::new(move |_, args| {
+            &NavigationStartingEventHandler::create(Box::new(move |sender, args| {
                 let Some(args) = args else { return Ok(()) };
                 let uri = web::take(|p| args.Uri(p));
                 if uri.starts_with("void://") {
@@ -526,8 +536,12 @@ fn configure(
                     if n.upgraded.as_ref().is_some_and(|(https, _)| *https != uri) {
                         n.upgraded = None;
                     }
-                    n.top = host;
+                    n.top = host.clone();
+                    n.page = uri.clone();
                     n.blocked = 0;
+                }
+                if let Some(wv) = sender {
+                    shield_navigation(&wv, &n, &uri, &host);
                 }
                 if gpc && let Ok(h) = args.RequestHeaders() {
                     let _ = h.SetHeader(w!("Sec-GPC"), w!("1"));
@@ -747,8 +761,9 @@ fn configure(
             &mut token,
         )?;
 
+        let n2 = net.clone();
         wv.add_WebMessageReceived(
-            &WebMessageReceivedEventHandler::create(Box::new(move |_, args| {
+            &WebMessageReceivedEventHandler::create(Box::new(move |sender, args| {
                 let Some(args) = args else { return Ok(()) };
                 let json = web::take(|p| args.WebMessageAsJson(p));
                 let Ok(v) = serde_json::from_str::<serde_json::Value>(&json) else {
@@ -757,6 +772,13 @@ fn configure(
                 if v["t"] == "vault" {
                     let source = web::take(|p| args.Source(p));
                     app::run(move |app| passwords::on_page(app, id, &source, v));
+                    return Ok(());
+                }
+                if v["t"] == "shield" {
+                    let source = web::take(|p| args.Source(p));
+                    if let Some(wv) = sender {
+                        shield_generic(&wv, &n2, &source, &v);
+                    }
                     return Ok(());
                 }
                 if v["t"] == "scroll" {
@@ -864,21 +886,51 @@ fn filter(
     unsafe {
         let _ = args.ResourceContext(&mut ctx);
     }
+    let method = web::take(|p| unsafe { req.Method(p) });
     let host = host_of(&uri).unwrap_or_default();
-    let top = net.borrow().top.clone();
-    let (block, gpc) = PRIVACY.with(|p| {
+    let (top, page) = {
+        let n = net.borrow();
+        (n.top.clone(), n.page.clone())
+    };
+    let (verdict, gpc) = PRIVACY.with(|p| {
         let p = p.borrow();
-        let on = p.level == Level::Lite && !shield::paused(&top, &p.paused);
-        // The top-level document is never blocked; its host is `top` already.
-        let main_doc =
-            ctx == COREWEBVIEW2_WEB_RESOURCE_CONTEXT_DOCUMENT && domain::same_site(&host, &top);
-        (on && !main_doc && p.lite.blocks(&host, &top), p.gpc)
+        let on = p.level != Level::Off && !shield::paused(&top, &p.paused);
+        // The top-level document is never blocked. NavigationStarting runs
+        // for it and for each of its redirects before the request, so it is
+        // the document whose URL is `page`. Same-site frames still get
+        // checked by Standard; Lite never blocks first-party anyway.
+        let main_doc = ctx == COREWEBVIEW2_WEB_RESOURCE_CONTEXT_DOCUMENT
+            && (without_fragment(&uri) == without_fragment(&page)
+                || p.standard.is_none() && domain::same_site(&host, &top));
+        let verdict = if !on || main_doc {
+            Verdict::Allow
+        } else {
+            match (&p.standard, p.level) {
+                (Some(s), Level::Standard) => s.check(&uri, &page, kind_of(ctx), &method),
+                // Lite, and Standard until its engine is ready.
+                _ if p.lite.blocks(&host, &top) => Verdict::Block,
+                _ => Verdict::Allow,
+            }
+        };
+        (verdict, p.gpc)
     });
-    if block {
-        web::block(env, args);
-        net.borrow_mut().blocked += 1;
-        app::touch();
-        return Ok(());
+    match verdict {
+        Verdict::Allow => {}
+        Verdict::Block => {
+            web::block(env, args);
+            net.borrow_mut().blocked += 1;
+            app::touch();
+            return Ok(());
+        }
+        Verdict::Redirect(data) => {
+            match standard::decode_data_url(&data) {
+                Some((mime, body)) => web::respond(env, args, 200, &mime, &body),
+                None => web::block(env, args),
+            }
+            net.borrow_mut().blocked += 1;
+            app::touch();
+            return Ok(());
+        }
     }
     if gpc {
         unsafe {
@@ -888,6 +940,99 @@ fn filter(
         }
     }
     Ok(())
+}
+
+fn without_fragment(url: &str) -> &str {
+    url.split('#').next().unwrap_or(url)
+}
+
+/// The engine's name for a WebView2 resource context. Documents reaching
+/// the engine are always frames: the top-level document never gets here.
+fn kind_of(ctx: COREWEBVIEW2_WEB_RESOURCE_CONTEXT) -> Kind {
+    match ctx {
+        COREWEBVIEW2_WEB_RESOURCE_CONTEXT_DOCUMENT => Kind::Subdocument,
+        COREWEBVIEW2_WEB_RESOURCE_CONTEXT_STYLESHEET => Kind::Stylesheet,
+        COREWEBVIEW2_WEB_RESOURCE_CONTEXT_IMAGE => Kind::Image,
+        COREWEBVIEW2_WEB_RESOURCE_CONTEXT_MEDIA => Kind::Media,
+        COREWEBVIEW2_WEB_RESOURCE_CONTEXT_FONT => Kind::Font,
+        COREWEBVIEW2_WEB_RESOURCE_CONTEXT_SCRIPT => Kind::Script,
+        COREWEBVIEW2_WEB_RESOURCE_CONTEXT_XML_HTTP_REQUEST => Kind::Xhr,
+        COREWEBVIEW2_WEB_RESOURCE_CONTEXT_FETCH => Kind::Fetch,
+        COREWEBVIEW2_WEB_RESOURCE_CONTEXT_PING => Kind::Ping,
+        COREWEBVIEW2_WEB_RESOURCE_CONTEXT_WEBSOCKET => Kind::WebSocket,
+        _ => Kind::Other,
+    }
+}
+
+/// Swaps the tab's Shield page script for one made for `url`. Registration
+/// is asynchronous but finishes long before the response arrives, so the
+/// script is in place when the new document is created.
+fn shield_navigation(wv: &ICoreWebView2, net: &Rc<RefCell<Net>>, url: &str, host: &str) {
+    let (old, generation) = {
+        let mut n = net.borrow_mut();
+        n.shield_gen += 1;
+        (n.shield_script.take(), n.shield_gen)
+    };
+    if let Some(id) = old {
+        unsafe {
+            let _ = wv.RemoveScriptToExecuteOnDocumentCreated(&web::hs(&id));
+        }
+    }
+    let Some((js, exc)) = crate::shield::page_script(url, host) else {
+        net.borrow_mut().shield_exc.clear();
+        return;
+    };
+    net.borrow_mut().shield_exc = exc;
+    let n = net.clone();
+    let w = wv.clone();
+    let handler =
+        AddScriptToExecuteOnDocumentCreatedCompletedHandler::create(Box::new(move |r, id| {
+            if r.is_err() {
+                return Ok(());
+            }
+            let mut n = n.borrow_mut();
+            if n.shield_gen == generation {
+                n.shield_script = Some(id);
+            } else {
+                // A newer navigation started while this one registered.
+                unsafe {
+                    let _ = w.RemoveScriptToExecuteOnDocumentCreated(&web::hs(&id));
+                }
+            }
+            Ok(())
+        }));
+    unsafe {
+        let _ = wv.AddScriptToExecuteOnDocumentCreated(&web::hs(&js), &handler);
+    }
+}
+
+/// Generic hiding: the page reported classes and ids, Void answers with the
+/// generic rules for them. Only the current page's own messages count.
+fn shield_generic(wv: &ICoreWebView2, net: &Rc<RefCell<Net>>, source: &str, v: &serde_json::Value) {
+    let (top, exc) = {
+        let n = net.borrow();
+        (n.top.clone(), n.shield_exc.clone())
+    };
+    if host_of(source).as_deref() != Some(top.as_str()) {
+        return;
+    }
+    let strings = |key: &str| -> Vec<String> {
+        v[key]
+            .as_array()
+            .map(|a| {
+                a.iter()
+                    .take(MAX_TOKENS)
+                    .filter_map(|x| x.as_str().map(str::to_string))
+                    .collect()
+            })
+            .unwrap_or_default()
+    };
+    let sel = crate::shield::generic(&top, &strings("c"), &strings("i"), &exc);
+    if sel.is_empty() {
+        return;
+    }
+    let msg = serde_json::json!({ "t": "shield-css", "sel": sel });
+    web::post_json(wv, &msg.to_string());
 }
 
 /// Favicons are stored once per content hash and served to the UI as
